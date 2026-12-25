@@ -11,7 +11,10 @@
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;900&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15181b);--ink:light-dark(#171a1d,#f3f1ee);--soft:light-dark(#5b6167,#a9adb1);--vlak:light-dark(#f1efec,#23272b);--lijn:light-dark(#d9d5cf,#3a3f44);--rood:#d9381e;--ok:light-dark(#0f6b57,#5fd0b3)}
+:root{color-scheme:light dark;--bg:#ffffff;--ink:#171a1d;--soft:#5b6167;--vlak:#f1efec;--lijn:#d9d5cf;--rood:#d9381e;--ok:#0f6b57}
+/* Oudere telefoons kennen light-dark niet: eerst gewone kleuren */
+@media(prefers-color-scheme:dark){:root{--bg:#15181b;--ink:#f3f1ee;--soft:#a9adb1;--vlak:#23272b;--lijn:#3a3f44;--rood:#d9381e;--ok:#5fd0b3}}
+@supports(color:light-dark(#000,#fff)){:root{--bg:light-dark(#ffffff,#15181b);--ink:light-dark(#171a1d,#f3f1ee);--soft:light-dark(#5b6167,#a9adb1);--vlak:light-dark(#f1efec,#23272b);--lijn:light-dark(#d9d5cf,#3a3f44);--rood:#d9381e;--ok:light-dark(#0f6b57,#5fd0b3)}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -104,7 +107,7 @@ dialog::backdrop{background:rgb(0 0 0/.55)}
 #toast{position:fixed;inset:auto auto 84px 50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:700;width:max-content;max-width:88vw;z-index:20;margin:0;border:0}
 </style>
 <dialog id="blad" aria-labelledby="bladtitel"><div class="dkop"><h2 id="bladtitel"></h2><button data-a="dicht">Sluiten</button></div><div id="bladin"></div></dialog>
-<div id="toast" role="status" popover="manual"></div>
+<div id="toast" role="status" popover="manual" hidden></div>
 
 <script>
 /* ---- Instellingen: vul deze twee in om van proefversie naar echt te gaan ---- */
@@ -160,7 +163,7 @@ let token=DEMO?null:bewaar.get('token');
 async function api(fn,args={}){
   if(DEMO){if(fn==='overzicht'&&!token)return S;await new Promise(r=>setTimeout(r,120));return structuredClone(demo[fn](args))}
   let r;
-  try{r=await fetch(SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/rpc/ruil_'+fn,{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(['aanmelden','inloggen'].includes(fn)?args:{p_token:token,...args})})}
+  try{r=await fetch(SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/rpc/ruil_'+fn,{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(['aanmelden','inloggen','pin_vergeten'].includes(fn)?args:{p_token:token,...args})})}
   catch{throw Error('Geen verbinding. Probeer het zo nog eens.')}
   const j=await r.json().catch(()=>({}));
   if(!r.ok){if(j.message==='SESSIE'){token=null;bewaar.set('token',null);S.ik=null;$('blad').close();teken();throw Error('Log opnieuw in.')}
@@ -186,7 +189,7 @@ const demo=(()=>{
   const vind=i=>V.find(v=>v.id===i);
   let code='VOORBEELD';let leden=[ik,...['Anneke','Bertus','Chantal','Dirk','Esra','Freek','Hanna'].map((x,i)=>({id:'abcdefg'[i],naam:x,beheerder:false}))];
   return{
-    aanmelden(a){stal(a.p_stalling);ik.email=a.p_email;ik.telefoon=a.p_telefoon;noem(a.p_naam.trim()||'Jij');return{token:'proef'}},inloggen:()=>({token:'proef'}),
+    aanmelden(a){stal(a.p_stalling);ik.email=a.p_email;ik.telefoon=a.p_telefoon;noem(a.p_naam.trim()||'Jij');return{token:'proef'}},inloggen:()=>({token:'proef'}),pin_vergeten:()=>({}),
     profiel(a){stal(a.p_stalling);ik.email=a.p_email;ik.telefoon=a.p_telefoon;ik.mailen=a.p_mailen;noem(a.p_naam);return{}},beheer_mail(){throw Error('Mailen werkt pas in de echte versie.')},
     overzicht:()=>({ik,aanbod:A.filter(a=>a.status==='open'&&a.openbaar).sort((a,b)=>(a.datum+a.van).localeCompare(b.datum+b.van)),voorstellen:V.filter(v=>v.status!=='vervallen')}),
     plaatsen({p_dienst:d}){if(d.openbaar!==false&&A.some(a=>a.lid==='ik'&&a.status==='open'&&a.openbaar&&a.datum===d.datum&&a.van===d.van&&a.id!==d.id))throw Error('Deze dienst heb je al aangeboden.');
@@ -258,12 +261,12 @@ function inlogScherm(){const nieuw=!S.inlog;return`<form id="inlogform" class="v
   <label for="pin">Pincode (4 tot 8 cijfers)<input id="pin" type="password" inputmode="numeric" autocomplete="${nieuw?'new-password':'current-password'}" required></label>
   ${nieuw?`<p class="klein zacht">Collega's zien je naam en je diensten. Je mailadres ziet niemand. Je nummer ziet alleen iemand met wie je een ruilvoorstel hebt lopen.</p>`:''}
   <p class="fout" role="alert"></p><button class="knop p">${nieuw?'Aanmelden':'Inloggen'}</button>
-  <button type="button" class="link" data-a="wissel">${nieuw?'Ik heb al een account':'Ik ben nieuw'}</button></form>`}
+  <button type="button" class="link" data-a="wissel">${nieuw?'Ik heb al een account':'Ik ben nieuw'}</button>${nieuw?'':'<button type="button" class="link" data-a="pinvergeten">Pincode vergeten?</button>'}</form>`}
 
 const stapel=()=>anderen().filter(a=>!over.has(a.id)).sort((a,b)=>score(b)-score(a)||a.datum.localeCompare(b.datum));
 function swipen(){
   const a=stapel()[0];
-  if(!a)return`<div class="leeg"><h2>Je hebt alles gezien</h2><p class="zacht">${mijn().length?'Nieuwe diensten van collega\'s verschijnen hier vanzelf.':'Bied zelf een dienst aan, dan kunnen collega\'s jou vinden.'}</p><button class="knop p" data-a="nieuw">Dienst aanbieden</button>${over.size?'<button class="knop" data-a="opnieuw">Overgeslagen diensten nog eens bekijken</button>':''}</div>`;
+  if(!a)return`<div class="leeg"><h2>${anderen().length||gevraagdDoorMij().size?'Je hebt alles gezien':'Nog geen diensten van collega\'s'}</h2><p class="zacht">${mijn().length?'Nieuwe diensten van collega\'s verschijnen hier vanzelf. Je eigen diensten staan bij Overzicht en Mijn ruil.':'Bied zelf een dienst aan, dan kunnen collega\'s jou vinden.'}</p><button class="knop p" data-a="nieuw">Dienst aanbieden</button>${over.size?'<button class="knop" data-a="opnieuw">Overgeslagen diensten nog eens bekijken</button>':''}</div>`;
   const s=beste(a);
   return`<div id="stapel"><article class="kaart" id="kaart" data-id="${h(a.id)}">
    <div class="lucht s-${h(a.soort)}">${tekening(a.soort)}<span class="stempel r">Ruilen</span><span class="stempel l">Overslaan</span>
@@ -312,7 +315,7 @@ function slaOver(id){over.add(laatste=id);bewaar.set('over',[...over].slice(-500
 
 /* ---------- Bladen ---------- */
 function blad(titel,html){$('bladtitel').textContent=titel;$('bladin').innerHTML=html;const b=$('blad');if(!b.open)b.showModal();b.scrollTop=0}
-let toastT;function zeg(t){const e=$('toast');e.textContent=t;try{e.hidePopover();e.showPopover()}catch{}clearTimeout(toastT);toastT=setTimeout(()=>{try{e.hidePopover()}catch{}},3500)}
+let toastT;function zeg(t){const e=$('toast');e.textContent=t;e.hidden=false;if(e.showPopover)try{e.hidePopover();e.showPopover()}catch{}clearTimeout(toastT);toastT=setTimeout(()=>{e.hidden=true;try{e.hidePopover()}catch{}},4000)}
 
 const STALLEN=['Koningsweg','Peizerweg']; /* hier kun je stallingen toevoegen */
 const stalVeld=(id,w='')=>{const los=w&&!STALLEN.includes(w);return`<label for="${id}">Stalling<select id="${id}" data-stal required><option value="">Kies je stalling</option>${STALLEN.map(x=>`<option ${x===w?'selected':''}>${x}</option>`).join('')}<option value="anders" ${los?'selected':''}>Andere stalling</option></select><input id="${id}_a" maxlength="40" placeholder="Naam van je stalling" aria-label="Naam van je stalling" value="${los?h(w):''}" ${los?'':'hidden'}></label>`};
@@ -368,7 +371,7 @@ async function stuur(geboden){
 function eigen(id){const a=S.aanbod.find(x=>x.id===id);if(!a)return;
   const mt=matches(a);
   const t=`Wie wil ruilen? Ik bied: ${inTekst(a)}.\nDit wil ik ervoor terug:\n${a.wensen.map((w,i)=>(i+1)+'. '+wensTekst(w)).join('\n')}\n${url()}`;
-  blad('Jouw dienst',`<div class="vak"><div class="regel">${regel(a)}</div>${mt.length?`<h3>${mt.length===1?'Er is een match':'Er zijn '+mt.length+' matches'}</h3><div class="lijst">${mt.map(x=>matchKnop(a,x)).join('')}</div>`:'<p>Nog geen match. Zodra iemand iets plaatst dat past, '+(S.mail?'krijg je een mail en ':'')+'zie je het bij Mijn ruil.</p>'}<h3>Jouw wensen</h3>${wensLijst(a)}<a class="knop p" target="_blank" rel="noopener" href="${h(wa('',t))}">Deel in WhatsApp</a><div class="rij"><button class="knop" data-a="weg" data-id="${h(id)}">Verwijderen</button><button class="knop" data-a="wijzig" data-id="${h(id)}">Wijzigen</button></div></div>`)}
+  blad('Jouw eigen dienst',`<div class="vak"><div class="regel">${regel(a)}</div><p>Deze dienst bied je zelf aan. Collega\'s kunnen erop reageren, jij niet.</p>${mt.length?`<h3>${mt.length===1?'Er is een match':'Er zijn '+mt.length+' matches'}</h3><div class="lijst">${mt.map(x=>matchKnop(a,x)).join('')}</div>`:'<p>Nog geen match. Zodra iemand iets plaatst dat past, '+(S.mail?'krijg je een mail en ':'')+'zie je het bij Mijn ruil.</p>'}<h3>Jouw wensen</h3>${wensLijst(a)}<a class="knop p" target="_blank" rel="noopener" href="${h(wa('',t))}">Deel in WhatsApp</a><div class="rij"><button class="knop" data-a="weg" data-id="${h(id)}">Verwijderen</button><button class="knop" data-a="wijzig" data-id="${h(id)}">Wijzigen</button></div></div>`)}
 function match(e){const a=S.aanbod.find(x=>x.id===e.id),m=S.aanbod.find(x=>x.id===e.m);if(!a||!m)return zeg('Deze dienst is net weg.');doel=a;
   blad('Match met '+a.naam,`<div class="vak"><div class="regel">${regel(a,'Jij krijgt')}</div><div class="regel">${regel(m,'Jij geeft')}</div>${a.datum!==m.datum?`<p><b>Jij bent vrij op ${h(lang(m.datum))}</b> en werkt op ${h(lang(a.datum))}.</p>`:''}<p class="klein zacht">${h(rust(a))}</p><button class="knop p" data-a="stuur" data-id="${h(m.id)}">Stel deze ruil voor</button></div>`)}
 async function overzicht(){
@@ -417,7 +420,7 @@ async function profiel(){
   if(S.ik.beheerder){const r=await api('beheer');b=`<h2 class="kop">Beheer</h2><div class="vak"><button class="knop p" data-a="nodig">Kopieer uitleg en link voor de groepsapp</button><button class="link klein" data-a="nieuwelink">Oude link ongeldig maken</button>
    <button class="knop" data-a="mailblad">Mailen instellen (${r.mailAan?'staat aan':'staat nog uit'})</button>
    <h3>${r.leden.length} collega's</h3><div class="lijst">${r.leden.map(l=>l.id===S.ik.id?'':`<div class="rij" style="align-items:center"><b style="flex:2">${h(l.naam)}</b><button class="keus" data-a="pin" data-id="${h(l.id)}" data-n="${h(l.naam)}">Pincode</button><button class="keus" data-a="lidweg" data-id="${h(l.id)}" data-n="${h(l.naam)}">Weg</button></div>`).join('')}</div></div>`}
-  blad('Profiel',`<form id="profielform"><label for="p_naam">Naam<input id="p_naam" maxlength="40" value="${h(S.ik.naam)}" required></label><label for="p_mail">Mailadres<input id="p_mail" type="email" value="${h(S.ik.email)}" required></label><label for="p_tel">Mobiel nummer (hoeft niet)<input id="p_tel" type="tel" value="${h(S.ik.telefoon)}"></label>${stalVeld('p_stal',S.ik.stalling)}<label for="p_mailen" style="display:flex;align-items:center;gap:12px;min-height:44px"><input id="p_mailen" type="checkbox" style="width:24px;min-height:24px" ${S.ik.mailen?'checked':''}>Mail mij bij een match of voorstel</label><p class="fout" role="alert"></p><button class="knop p">Opslaan</button></form><div class="vak" style="margin-top:12px"><button class="knop" data-a="uit">Uitloggen</button>${S.ik.beheerder?'':'<button class="link klein" data-a="accweg">Mijn account en diensten verwijderen</button>'}</div>${b}`)}
+  blad('Profiel',`<form id="profielform"><label for="p_naam">Naam<input id="p_naam" maxlength="40" value="${h(S.ik.naam)}" required></label><label for="p_mail">Mailadres<input id="p_mail" type="email" value="${h(S.ik.email)}" required></label><label for="p_tel">Mobiel nummer (hoeft niet)<input id="p_tel" type="tel" value="${h(S.ik.telefoon)}"></label>${stalVeld('p_stal',S.ik.stalling)}<label for="p_pin">Nieuwe pincode (hoeft niet)<input id="p_pin" type="password" inputmode="numeric" autocomplete="new-password"></label><label for="p_mailen" style="display:flex;align-items:center;gap:12px;min-height:44px"><input id="p_mailen" type="checkbox" style="width:24px;min-height:24px" ${S.ik.mailen?'checked':''}>Mail mij bij een match of voorstel</label><p class="fout" role="alert"></p><button class="knop p">Opslaan</button></form><div class="vak" style="margin-top:12px"><button class="knop" data-a="uit">Uitloggen</button>${S.ik.beheerder?'':'<button class="link klein" data-a="accweg">Mijn account en diensten verwijderen</button>'}</div>${b}`)}
 const vraag=(t,uitleg,knop,a,data='')=>blad(t,`<div class="vak"><p>${uitleg}</p><div class="rij"><button class="knop" data-a="dicht">Annuleren</button><button class="knop p" data-a="${a}" ${data}>${knop}</button></div></div>`);
 async function kopieer(t,klaar){try{await navigator.clipboard.writeText(t);zeg(klaar)}catch{blad('Kopieer deze tekst',`<textarea id="kopie" rows="9" readonly>${h(t)}</textarea>`);$('kopie').select()}}
 
@@ -428,6 +431,7 @@ const A={
   nieuw:()=>formulier(),over(){slaOver($('kaart').dataset.id)},terug(){over.delete(laatste);laatste=null;bewaar.set('over',[...over]);teken()},opnieuw(){over.clear();bewaar.set('over',[]);teken()},
   wil:e=>wil(e.id),eigen:e=>eigen(e.id),wijzig:e=>formulier(S.aanbod.find(a=>a.id===e.id)),
   passend(){S.alleenPassend=!S.alleenPassend;teken()},dagweg(){S.dag='';teken()},
+  async pinvergeten(){const f=document.querySelector('#inlogform .fout');f.textContent='';if(!$('mail').value.trim()){f.textContent='Vul eerst je mailadres in en tik dan nog eens op Pincode vergeten.';return}try{await api('pin_vergeten',{p_email:$('mail').value});blad('Kijk in je mail','<div class="vak"><p>Is dit mailadres bij ons bekend, dan krijg je binnen een paar minuten een nieuwe pincode. Kijk ook bij ongewenste mail.</p><button class="knop p" data-a="dicht">Terug naar inloggen</button></div>')}catch(e){f.textContent=e.message}},
   mailblad,async mailplak(){const f=document.querySelector('#mailform .fout');f.textContent='';let k;try{k=(await navigator.clipboard.readText()).trim()}catch{f.textContent='Plakken lukte niet. Tik op Zelf invullen en plak de sleutel daar.';return}if(!k){f.textContent='Er is niets gekopieerd. Kopieer de sleutel eerst in Brevo.';return}try{await mailOpslaan(k)}catch(e){f.textContent=e.message}},
   mijnstal(){S.mijnStal=!S.mijnStal;teken()},pdfdeel,uitleg,match,overzicht,ovkopie:()=>kopieer($('ovtekst').value,'Gekopieerd. Plak hem in de groepsapp.'),ovdeel(){const l=document.createElement('a');l.href=wa('',$('ovtekst').value);l.target='_blank';l.rel='noopener';l.click()},
   stuur:e=>stuur(e.id),naarmijn(){dicht();S.tab='mijn';teken();scrollTo(0,0)},
@@ -449,7 +453,7 @@ const A={
   async lidwegja(e){await api('beheer_lid_weg',{p_lid:e.id});await laad();await profiel()}
 };
 document.addEventListener('click',async ev=>{
-  const t=ev.target.closest('[data-tab]');if(t){S.tab=t.dataset.tab;teken();scrollTo(0,0);return}
+  const t=ev.target.closest('[data-tab]');if(t){S.tab=t.dataset.tab;teken();scrollTo(0,0);if(!DEMO)laad().catch(()=>{});return}
   const b=ev.target.closest('[data-a]');if(!b){if(ev.target===$('blad'))dicht();return}
   if(b.dataset.bezig)return;b.dataset.bezig=1;
   try{await A[b.dataset.a](b.dataset,b)}catch(e){zeg(e.message);laad().catch(()=>{})}finally{delete b.dataset.bezig}
@@ -466,7 +470,7 @@ document.addEventListener('submit',async ev=>{
     if(f.id==='dienstform'){const v=leesDienst(),wensen=leesWensen();if(!wensen.length)throw Error('Kies bij 1e keus wat je terug wilt.');if(wensen.some(w=>w.wanneer==='dag'&&w.dag===v.datum))throw Error('Je wilt vrij op die datum. Kies een andere datum om te werken.');
       const r=await api('plaatsen',{p_dienst:{...v,id:W.id,wensen,openbaar:true,opmerking:$('f_opm').value.trim()}});await laad();eigen(r.id);zeg('Je dienst staat erin.')}
     if(f.id==='geefform'){const r=await api('plaatsen',{p_dienst:{...leesDienst(),wensen:[],opmerking:'',openbaar:false}});await stuur(r.id)}
-    if(f.id==='profielform'){await api('profiel',{p_naam:$('p_naam').value,p_email:$('p_mail').value,p_telefoon:$('p_tel').value,p_stalling:leesStal('p_stal'),p_mailen:$('p_mailen').checked});await laad();dicht();zeg('Opgeslagen')}
+    if(f.id==='profielform'){await api('profiel',{p_naam:$('p_naam').value,p_email:$('p_mail').value,p_telefoon:$('p_tel').value,p_stalling:leesStal('p_stal'),p_mailen:$('p_mailen').checked,p_pin:$('p_pin').value});await laad();dicht();zeg('Opgeslagen')}
     if(f.id==='mailform')await mailOpslaan($('m_sleutel').value.trim());
     if(f.id==='pinform'){await api('beheer_pin',{p_lid:f.dataset.id,p_pin:$('n_pin').value});dicht();zeg('Pincode opgeslagen')}
   }catch(e){fout.textContent=e.message}finally{k.disabled=false}
