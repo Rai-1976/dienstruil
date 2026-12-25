@@ -234,10 +234,11 @@ async function laad(){
 
 /* ---------- Bouwstenen ---------- */
 const tijd=d=>vrij(d)?'Vrije dag':d.van+' – '+d.tot;
+const metCode=d=>vrij(d)?'Vrije dag':d.code+', '+tijd(d);
 const naamVan=d=>vrij(d)?'Vrij':d.code;
 const tegel=d=>`<span class="tegel s-${h(d.soort)} ${d.code.length>3?'lang':''}">${h(naamVan(d))}</span>`;
 const extra=d=>[d.nummer&&'dienst '+d.nummer,d.stalling].filter(Boolean).join(', ');
-const regel=(d,onder='')=>`${tegel(d)}<span><b>${h(kort(d.datum))}, ${h(tijd(d))}</b><br><span class="klein zacht">${onder}${extra(d)?(onder?' · ':'')+h(extra(d)):''}</span></span>`;
+const regel=(d,onder='')=>`${tegel(d)}<span><b>${h(kort(d.datum))}, ${h(metCode(d))}</b><br><span class="klein zacht">${onder}${extra(d)?(onder?' · ':'')+h(extra(d)):''}</span></span>`;
 const dNaam=k=>({'*':'Elke dienst',vroeg:'Elke V',laat:'Elke L',gebroken:'Elke G',dag:'D',tussen:'T'})[k]||k;
 const wensTekst=(w,a)=>vrij(a)?(w.wat==='dienst'?'Werken op deze dag: '+dNaam(w.dienst).replace(/^Elke/,'elke'):'Vrij '+({week:'op een andere dag die week',alles:'op een andere dag'}[w.wanneer]||'op '+kort(w.dag))):w.wat==='geen'?'Vrij, zonder iets terug te werken':w.wat==='dienst'?dNaam(w.dienst)+', zelfde dag':'Vrij, en dan werken '+({week:'op een andere dag die week',alles:'op een andere dag'}[w.wanneer]||'op '+kort(w.dag))+(w.dienst==='*'?'':': '+dNaam(w.dienst));
 const wensKort=a=>a.wensen.length?wensTekst(a.wensen[0],a)+(a.wensen.length>1?` (+${a.wensen.length-1})`:''):'';
@@ -294,7 +295,7 @@ function alle(){
   if(S.f.length)l=l.filter(a=>S.f.includes(a.soort));if(S.dag)l=l.filter(a=>a.datum===S.dag);if(S.mijnStal)l=l.filter(a=>a.stalling===S.ik.stalling);if(S.alleenPassend)l=l.filter(a=>score(a)>0);
   let d='',uit='';
   for(const a of l){if(a.datum!==d){uit+=(d?'</div>':'')+`<h2 class="dag">${h(lang(d=a.datum))}</h2><div class="lijst">`}
-    const ik=a.lid===S.ik.id;uit+=`<button class="regel" data-a="${ik?'eigen':'wil'}" data-id="${h(a.id)}">${tegel(a)}<span><b>${h(tijd(a))}</b> <span class="zacht">${ik?(vrij(a)?'Van jou':'Jouw dienst'):h(a.naam)}${a.stalling?', '+h(a.stalling):''}</span><br><span class="klein">${g.has(a.id)?'<b style="color:var(--ok)">Voorstel verstuurd</b>':(a.wensen.length>1?'Wil:<br>':'Wil: ')+a.wensen.map((w,i)=>(a.wensen.length>1?(i+1)+'. ':'')+h(wensTekst(w,a))).join('<br>')}</span></span></button>`}
+    const ik=a.lid===S.ik.id;uit+=`<button class="regel" data-a="${ik?'eigen':'wil'}" data-id="${h(a.id)}">${tegel(a)}<span><b>${h(metCode(a))}</b> <span class="zacht">${ik?(vrij(a)?'Van jou':'Jouw dienst'):h(a.naam)}${a.stalling?', '+h(a.stalling):''}</span><br><span class="klein">${g.has(a.id)?'<b style="color:var(--ok)">Voorstel verstuurd</b>':(a.wensen.length>1?'Wil:<br>':'Wil: ')+a.wensen.map((w,i)=>(a.wensen.length>1?(i+1)+'. ':'')+h(wensTekst(w,a))).join('<br>')}</span></span></button>`}
   if(d)uit+='</div>';
   return`<div class="wkop"><h2 style="flex:1">${S.aanbod.some(vrij)?S.aanbod.length+' diensten en vrije dagen':S.aanbod.length===1?'1 aangeboden dienst':S.aanbod.length+' aangeboden diensten'}</h2>${S.ik.beheerder?'<button class="keus" data-a="overzicht">Deel als PDF</button>':''}</div><p class="zacht">Tik iets aan om te zeggen wat jij ervoor hebt.</p><div class="rij" style="margin-top:10px"><select id="soortfilter" style="flex:1 1 0" aria-label="Soort dienst"><option value="">Alle diensten</option>${opties({...ELKE,vrij:'Vrije dagen'},S.f[0])}</select><input id="dagfilter" title="Kies een dag" type="date" aria-label="Kies een dag" value="${h(S.dag)}" style="flex:1 1 0"></div><div class="filter"><button class="keus" data-a="passend" aria-pressed="${S.alleenPassend}">Past bij mijn diensten</button><button class="keus" data-a="mijnstal" aria-pressed="${!!S.mijnStal}">Mijn stalling</button>${S.dag?'<button class="keus" data-a="dagweg">Alle dagen</button>':''}</div>
    ${uit||'<div class="leeg"><h2>Geen diensten gevonden</h2><p class="zacht">Zet een filter uit, of bied zelf een dienst aan.</p></div>'}`}
@@ -307,7 +308,7 @@ function ruilKaart(v){
   else{k=`<p><b>${STAP[v.status]}</b></p>`;
    if(['akkoord','ingediend'].includes(v.status))k+=`<button class="knop p" data-a="kopieer" data-id="${h(v.id)}">Kopieer tekst voor de planning</button>${appKnop(v.tel,ander,`Hoi ${ander}, onze ruil is rond. Zullen we hem samen regelen met de planning?`)}<div class="rij"><button class="knop" data-a="st" data-s="afgekeurd" data-id="${h(v.id)}">Gaat niet door</button><button class="knop" data-a="st" data-s="goedgekeurd" data-id="${h(v.id)}">Is geregeld</button></div>`}
   return`<article class="ruil"><h3>${h(ander)}</h3><div class="regel">${krijg?regel(krijg,'Jij krijgt'):'<span class="tegel" style="background:var(--bg)">0</span><span><b>Jij krijgt niets terug</b></span>'}</div><div class="regel">${geef?regel(geef,'Jij geeft'):'<span class="tegel" style="background:var(--bg)">0</span><span><b>Jij geeft niets</b><br><span class="klein zacht">Extra dienst</span></span>'}</div>${betekenis(v.gevraagd,v.naarNaam,v.geboden,v.vanNaam)}${v.opmerking?`<p class="zacht">${h(v.vanNaam)}: “${h(v.opmerking)}”</p>`:''}${k}</article>`}
-const matchKnop=(m,a)=>`<button class="regel" data-a="match" data-m="${h(m.id)}" data-id="${h(a.id)}">${tegel(a)}<span><b>${h(a.naam)}: ${h(kort(a.datum))}, ${h(tijd(a))}</b><br><span class="klein zacht">Voor jouw ${vrij(m)?'vrije dag':h(m.code)} van ${h(kort(m.datum))}. ${h(matchTekst(m,a))}</span></span></button>`;
+const matchKnop=(m,a)=>`<button class="regel" data-a="match" data-m="${h(m.id)}" data-id="${h(a.id)}">${tegel(a)}<span><b>${h(a.naam)}: ${h(kort(a.datum))}, ${h(metCode(a))}</b><br><span class="klein zacht">Voor jouw ${vrij(m)?'vrije dag':h(m.code)} van ${h(kort(m.datum))}. ${h(matchTekst(m,a))}</span></span></button>`;
 function mijnScherm(){
   const v=S.voorstellen,I=S.ik.id,deel=(t,l)=>l.length?`<h2 class="kop">${t}</h2>${l.map(ruilKaart).join('')}`:'';
   const mt=mijn().flatMap(m=>matches(m).map(a=>[m,a])).filter(([m,a])=>!v.some(x=>x.status==='open'&&x.vanLid===a.lid&&x.gevraagd.id===m.id&&x.geboden?.id===a.id));
