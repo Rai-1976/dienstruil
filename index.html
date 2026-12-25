@@ -399,9 +399,9 @@ async function pdfdeel(){
   if(navigator.canShare?.({files:[pdf]}))try{await navigator.share({files:[pdf]});return}catch(e){if(e.name==='AbortError')return}
   if(window.top!==window.self)return zeg('Delen werkt op de echte website.');
   const a=document.createElement('a');a.href=URL.createObjectURL(pdf);a.download=pdf.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);zeg('De PDF is opgeslagen. Voeg hem toe in WhatsApp.')}
-const STAPPEN=['Tik op *Aanbieden*. Kies de dag en de dienst die je kwijt wilt.','Kies wat je ervoor terug wilt: een andere dienst of vrij. Je kunt drie keuzes op volgorde zetten.','MATCH Een V1 telt ook mee als je een V2 zoekt. Je kunt ook zelf zoeken bij *Overzicht*: tik een dienst aan en zeg wat jij ervoor hebt.','Zie je iets goeds? Tik op *Ruilen*. Je collega zegt ja of nee.','Is het ja, regel de ruil dan samen met de planning. Pas daarna is hij echt.'];
+const STAPPEN=['*Aanbieden*: kies de dienst die je kwijt wilt en wat je ervoor terug wilt.','*Overzicht*: bekijk alle diensten. Tik er een aan en zeg welke dienst jij ervoor hebt.','MATCH','Zegt je collega ja? Regel de ruil dan samen met de planning.'];
 /* Staat het mailen uit, dan belooft de app geen mail. */
-const stappen=()=>STAPPEN.map(t=>t.replace('MATCH',S.mail?'Is er een match, dan krijg je een mail.':'Kijk bij *Mijn ruil* of er een match is.'));
+const stappen=()=>STAPPEN.map(t=>t.replace('MATCH',S.mail?'Past jouw dienst bij die van een collega? Dan krijg je een mail.':'*Mijn ruil*: kijk of er een match is.'));
 function uitleg(){blad('Zo werkt het',`<div class="vak"><ol class="wensen" style="gap:14px">${stappen().map(t=>`<li><span style="font-weight:400">${h(t).replace(/&#42;(.+?)&#42;|\*(.+?)\*/g,'<b>$1$2</b>')}</span></li>`).join('')}</ol><button class="knop p" data-a="dicht">Begrepen</button></div>`)}
 async function mailblad(){
   if(!S.ik?.beheerder)return zeg('Alleen de beheerder kan dit instellen.');
@@ -443,7 +443,7 @@ const A={
   async accwegja(){await api('account_weg');token=null;bewaar.set('token',null);S.ik=null;vorig='';dicht();teken()},
   nieuwelink:()=>vraag('Nieuwe link maken?','Met de oude link kan niemand zich meer aanmelden. Wie al een account heeft, merkt er niets van. Deel daarna de nieuwe link.','Nieuwe link','nieuwelinkja'),
   async nieuwelinkja(){await api('beheer_code',{p_code:[...crypto.getRandomValues(new Uint8Array(5))].map(x=>x.toString(16).padStart(2,'0')).join('')});await laad();await profiel();zeg('De nieuwe link is klaar')},
-  nodig(){return kopieer(`*Dienstruil: zo werkt het*\n\n${stappen().map((t,i)=>(i+1)+'. '+t).join('\n')}\n\nEerste keer? Open de link en vul je naam, mailadres, stalling en een pincode in. Je hoeft niets te installeren.\n\n${DEMO?'[link naar de website]':url()+''}`,'Gekopieerd. Plak hem in de groepsapp.')},
+  nodig(){return kopieer(`*Dienst ruilen? Dat kan nu in Dienstruil*\n\n${stappen().map((t,i)=>(i+1)+'. '+t).join('\n')}\n\nDoe mee:\n${DEMO?'[link naar de website]':url()}\n\nEerste keer? Vul je naam, mailadres, stalling en een zelfgekozen pincode in. Je hoeft niets te installeren.`,'Gekopieerd. Plak hem in de groepsapp.')},
   pin:e=>blad('Nieuwe pincode',`<form id="pinform" data-id="${h(e.id)}"><label for="n_pin">Tijdelijke pincode voor ${h(e.n)}<input id="n_pin" inputmode="numeric" autocomplete="off" required></label><p class="fout" role="alert"></p><button class="knop p">Opslaan</button></form>`),
   lidweg:e=>vraag(h(e.n)+' verwijderen?','Het account en alle diensten van deze collega worden gewist. Dit kun je niet terugdraaien.','Verwijderen','lidwegja',`data-id="${h(e.id)}"`),
   async lidwegja(e){await api('beheer_lid_weg',{p_lid:e.id});await laad();await profiel()}
