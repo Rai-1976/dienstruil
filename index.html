@@ -166,9 +166,10 @@ async function api(fn,args={}){
 /* ---------- Proefversie: dezelfde functies, in het geheugen ---------- */
 const demo=(()=>{
   let n=0;const id=()=>'d'+(++n);const t=vandaag();
-  const ik={id:'ik',naam:'Jij',beheerder:true,email:'',telefoon:'',mailen:true};
+  const ik={id:'ik',naam:'Jij',beheerder:true,email:'',telefoon:'',stalling:'Koningsweg',mailen:true};
+  const stal=x=>{ik.stalling=x;for(const a of A)if(a.lid==='ik')a.stalling=x};
   const noem=x=>{ik.naam=x;for(const a of A)if(a.lid==='ik')a.naam=x;for(const v of V){if(v.vanLid==='ik')v.vanNaam=x;if(v.naarLid==='ik')v.naarNaam=x}};
-  const O=(lid,naam,dag,code,wensen,opmerking='')=>({id:id(),lid,naam,datum:plus(t,dag),code,soort:CODES[code][0],van:CODES[code][1],tot:CODES[code][2],nummer:'',stalling:'',wensen,opmerking,openbaar:true,status:'open'});
+  const O=(lid,naam,dag,code,wensen,opmerking='')=>({id:id(),lid,naam,datum:plus(t,dag),code,soort:CODES[code][0],van:CODES[code][1],tot:CODES[code][2],nummer:'',stalling:'bdg'.includes(lid)?'Peizerweg':'Koningsweg',wensen,opmerking,openbaar:true,status:'open'});
   const D=dienst=>({wat:'dienst',wanneer:'zelfde',dag:'',dienst}),R=(wanneer,dienst='*')=>typeof wanneer==='number'?{wat:'vrij',wanneer:'dag',dag:plus(t,wanneer),dienst}:{wat:'vrij',wanneer,dag:'',dienst},G={wat:'geen',wanneer:'zelfde',dag:'',dienst:'*'};
   let A=[O('ik','Jij',4,'L2',[D('vroeg'),D('D')]),O('ik','Jij',9,'V1',[R(13),R('week'),D('laat')]),
     O('a','Anneke',4,'V2',[D('L1'),D('laat'),D('tussen')],'Dan kan ik eerst naar de sportdag.'),O('b','Bertus',5,'L3',[R('week','vroeg'),D('vroeg')],'Trouwdag, liefst helemaal vrij.'),
@@ -179,12 +180,12 @@ const demo=(()=>{
   const vind=i=>V.find(v=>v.id===i);
   let code='VOORBEELD';let leden=[ik,...['Anneke','Bertus','Chantal','Dirk','Esra','Freek','Hanna'].map((x,i)=>({id:'abcdefg'[i],naam:x,beheerder:false}))];
   return{
-    aanmelden(a){ik.email=a.p_email;ik.telefoon=a.p_telefoon;noem(a.p_naam.trim()||'Jij');return{token:'proef'}},inloggen:()=>({token:'proef'}),
-    profiel(a){ik.email=a.p_email;ik.telefoon=a.p_telefoon;ik.mailen=a.p_mailen;noem(a.p_naam);return{}},beheer_mail(){throw Error('Mailen werkt pas in de echte versie.')},
+    aanmelden(a){stal(a.p_stalling);ik.email=a.p_email;ik.telefoon=a.p_telefoon;noem(a.p_naam.trim()||'Jij');return{token:'proef'}},inloggen:()=>({token:'proef'}),
+    profiel(a){stal(a.p_stalling);ik.email=a.p_email;ik.telefoon=a.p_telefoon;ik.mailen=a.p_mailen;noem(a.p_naam);return{}},beheer_mail(){throw Error('Mailen werkt pas in de echte versie.')},
     overzicht:()=>({ik,aanbod:A.filter(a=>a.status==='open'&&a.openbaar).sort((a,b)=>(a.datum+a.van).localeCompare(b.datum+b.van)),voorstellen:V.filter(v=>v.status!=='vervallen')}),
     plaatsen({p_dienst:d}){if(d.openbaar!==false&&A.some(a=>a.lid==='ik'&&a.status==='open'&&a.openbaar&&a.datum===d.datum&&a.van===d.van&&a.id!==d.id))throw Error('Deze dienst heb je al aangeboden.');
       if(d.id){A.find(a=>a.id===d.id).status='weg';for(const v of V)if(v.status==='open'&&[v.gevraagd?.id,v.geboden?.id].includes(d.id))v.status='vervallen'}
-      const a={openbaar:true,...d,id:id(),lid:'ik',naam:ik.naam,status:'open'};A.push(a);return a},
+      const a={openbaar:true,...d,id:id(),lid:'ik',naam:ik.naam,stalling:ik.stalling,status:'open'};A.push(a);return a},
     verwijderen({p_id}){A.find(a=>a.id===p_id).status='weg';for(const v of V)if(v.status==='open'&&[v.gevraagd?.id,v.geboden?.id].includes(p_id))v.status='vervallen';return{}},
     voorstellen({p_gevraagd,p_geboden}){const g=A.find(a=>a.id===p_gevraagd),b=A.find(a=>a.id===p_geboden)||null;
       const om=V.find(v=>v.status==='open'&&v.vanLid===g.lid&&v.gevraagd===b&&v.geboden===g);if(om){rond(om);return{id:om.id,match:true}}
@@ -247,7 +248,7 @@ const uitnodiging=()=>/^#groep-[\w-]+$/.test(location.hash)?location.hash.slice(
 function inlogScherm(){const nieuw=!S.inlog;return`<form id="inlogform" class="vak" style="margin-top:12px">
   <h2>${nieuw?'Aanmelden':'Inloggen'}</h2>
   ${nieuw?'<label for="naam">Naam<input id="naam" autocomplete="name" maxlength="40" required></label>':''}
-  <label for="mail">Mailadres<input id="mail" type="email" autocomplete="email" autocapitalize="off" required></label>${nieuw?'<p class="klein zacht" style="margin-top:-6px">Hierop krijg je bericht bij een match, een voorstel of een antwoord.</p><label for="mobiel">Mobiel nummer (hoeft niet)<input id="mobiel" type="tel" autocomplete="tel"></label>':''}
+  <label for="mail">Mailadres<input id="mail" type="email" autocomplete="email" autocapitalize="off" required></label>${nieuw?'<p class="klein zacht" style="margin-top:-6px">Hierop krijg je bericht bij een match, een voorstel of een antwoord.</p><label for="mobiel">Mobiel nummer (hoeft niet)<input id="mobiel" type="tel" autocomplete="tel"></label>'+stalVeld('stal'):''}
   <label for="pin">Pincode (4 tot 8 cijfers)<input id="pin" type="password" inputmode="numeric" autocomplete="${nieuw?'new-password':'current-password'}" required></label>
   ${nieuw?`<label for="groep">Groepscode uit de groepsapp<input id="groep" value="${h(uitnodiging()||(DEMO?'VOORBEELD':''))}" autocapitalize="off" required></label><p class="klein zacht">Collega's zien je naam en je diensten. Je mailadres ziet niemand. Je nummer ziet alleen iemand met wie je een ruilvoorstel hebt lopen.</p>`:''}
   <p class="fout" role="alert"></p><button class="knop p">${nieuw?'Aanmelden':'Inloggen'}</button>
@@ -267,12 +268,12 @@ function swipen(){
    ${laatste&&over.has(laatste)?'<button class="link klein" data-a="terug">Vorige terughalen</button>':''}</div>`}
 function alle(){
   let l=S.aanbod.filter(a=>a.lid!==S.ik.id);const g=gevraagdDoorMij();
-  if(S.f.length)l=l.filter(a=>S.f.includes(a.soort));if(S.dag)l=l.filter(a=>a.datum===S.dag);if(S.alleenPassend)l=l.filter(a=>score(a)>0);
+  if(S.f.length)l=l.filter(a=>S.f.includes(a.soort));if(S.dag)l=l.filter(a=>a.datum===S.dag);if(S.mijnStal)l=l.filter(a=>a.stalling===S.ik.stalling);if(S.alleenPassend)l=l.filter(a=>score(a)>0);
   let d='',uit='';
   for(const a of l){if(a.datum!==d){uit+=(d?'</div>':'')+`<h2 class="dag">${h(lang(d=a.datum))}</h2><div class="lijst">`}
-    uit+=`<button class="regel" data-a="bekijk" data-id="${h(a.id)}">${tegel(a)}<span><b>${h(tijd(a))}</b> <span class="zacht">${h(a.naam)}</span><br><span class="klein">${g.has(a.id)?'Voorstel verstuurd':'1. '+h(wensKort(a))}</span></span></button>`}
+    uit+=`<button class="regel" data-a="bekijk" data-id="${h(a.id)}">${tegel(a)}<span><b>${h(tijd(a))}</b> <span class="zacht">${h(a.naam)}${a.stalling?', '+h(a.stalling):''}</span><br><span class="klein">${g.has(a.id)?'Voorstel verstuurd':'1. '+h(wensKort(a))}</span></span></button>`}
   if(d)uit+='</div>';
-  return`${S.ik.beheerder?'<button class="knop p" data-a="overzicht">Overzicht voor de groepsapp</button>':''}<div class="rij" style="margin-top:10px"><select id="soortfilter" style="flex:1 1 0" aria-label="Soort dienst"><option value="">Alle diensten</option>${opties(ELKE,S.f[0])}</select><input id="dagfilter" title="Kies een dag" type="date" aria-label="Kies een dag" value="${h(S.dag)}" style="flex:1 1 0"></div><div class="filter"><button class="keus" data-a="passend" aria-pressed="${S.alleenPassend}">Past bij mijn diensten</button>${S.dag?'<button class="keus" data-a="dagweg">Alle dagen</button>':''}</div>
+  return`${S.ik.beheerder?'<button class="knop p" data-a="overzicht">Overzicht voor de groepsapp</button>':''}<div class="rij" style="margin-top:10px"><select id="soortfilter" style="flex:1 1 0" aria-label="Soort dienst"><option value="">Alle diensten</option>${opties(ELKE,S.f[0])}</select><input id="dagfilter" title="Kies een dag" type="date" aria-label="Kies een dag" value="${h(S.dag)}" style="flex:1 1 0"></div><div class="filter"><button class="keus" data-a="passend" aria-pressed="${S.alleenPassend}">Past bij mijn diensten</button><button class="keus" data-a="mijnstal" aria-pressed="${!!S.mijnStal}">Mijn stalling</button>${S.dag?'<button class="keus" data-a="dagweg">Alle dagen</button>':''}</div>
    ${uit||'<div class="leeg"><h2>Geen diensten gevonden</h2><p class="zacht">Zet een filter uit, of bied zelf een dienst aan.</p></div>'}`}
 const STAP={akkoord:'Jullie zijn het eens. Regel de ruil nu samen met de planning.',ingediend:'Ingediend. Wacht op akkoord van de planning.',goedgekeurd:'Geregeld met de planning.',afgekeurd:'Ging niet door. De diensten staan weer open.',nee:'Niet doorgegaan.'};
 function ruilKaart(v){
@@ -307,6 +308,9 @@ function slaOver(id){over.add(laatste=id);bewaar.set('over',[...over].slice(-500
 function blad(titel,html){$('bladtitel').textContent=titel;$('bladin').innerHTML=html;const b=$('blad');if(!b.open)b.showModal();b.scrollTop=0}
 let toastT;function zeg(t){const e=$('toast');e.textContent=t;try{e.hidePopover();e.showPopover()}catch{}clearTimeout(toastT);toastT=setTimeout(()=>{try{e.hidePopover()}catch{}},3500)}
 
+const STALLEN=['Koningsweg','Peizerweg']; /* hier kun je stallingen toevoegen */
+const stalVeld=(id,w='')=>{const los=w&&!STALLEN.includes(w);return`<label for="${id}">Stalling<select id="${id}" data-stal required><option value="">Kies je stalling</option>${STALLEN.map(x=>`<option ${x===w?'selected':''}>${x}</option>`).join('')}<option value="anders" ${los?'selected':''}>Andere stalling</option></select><input id="${id}_a" maxlength="40" placeholder="Naam van je stalling" aria-label="Naam van je stalling" value="${los?h(w):''}" ${los?'':'hidden'}></label>`};
+const leesStal=id=>{const v=$(id).value==='anders'?$(id+'_a').value.trim():$(id).value;if(!v)throw Error('Kies je stalling.');return v};
 const opties=(o,k)=>Object.entries(o).map(([v,t])=>`<option value="${v}" ${v===k?'selected':''}>${t}</option>`).join('');
 const codeOpties=k=>opties(Object.fromEntries(Object.entries(CODES).map(([c,x])=>[c,`${c} (${x[1]} – ${x[2]})`])),k);
 const ELKE={vroeg:'Elke vroege dienst',dag:'Elke dagdienst',tussen:'Elke tussendienst',gebroken:'Elke gebroken dienst',laat:'Elke late dienst'};
@@ -314,7 +318,7 @@ const dienstVelden=(d,titel)=>{const los=d.code&&!CODES[d.code];return`<label fo
   <div id="anders" class="vak" ${los?'':'hidden'}><div class="rij"><label for="f_code">Naam<input id="f_code" maxlength="12" value="${los?h(d.code):''}"></label><label for="f_soort">Soort<select id="f_soort">${opties(SOORT,d.soort)}</select></label></div>
   <div class="rij"><label for="f_van">Begin<input id="f_van" type="time" value="${h(d.van)}"></label><label for="f_tot">Einde<input id="f_tot" type="time" value="${h(d.tot)}"></label></div></div>`};
 const datumVeld=(d,titel)=>`<label for="f_datum">${titel}<input id="f_datum" type="date" min="${vandaag()}" value="${h(d.datum)}" required></label>`;
-const extraVelden=(d,opm)=>`<details ${d.nummer||d.stalling||opm?'open':''}><summary style="min-height:44px;padding-top:10px;font-weight:700">Meer invullen (hoeft niet)</summary><div class="rij"><label for="f_nummer">Dienstnummer<input id="f_nummer" maxlength="20" value="${h(d.nummer)}"></label><label for="f_stalling">Stalling<input id="f_stalling" maxlength="40" list="stallingen" value="${h(d.stalling)}"></label></div><datalist id="stallingen"><option value="Koningsweg"></datalist>${opm===undefined?'':`<label for="f_opm" style="margin-top:12px">Opmerking<textarea id="f_opm" rows="2" maxlength="200">${h(opm)}</textarea></label>`}</details>`;
+const extraVelden=(d,opm)=>`<details ${d.nummer||opm?'open':''}><summary style="min-height:44px;padding-top:10px;font-weight:700">Meer invullen (hoeft niet)</summary><div class="rij"><label for="f_nummer">Dienstnummer<input id="f_nummer" maxlength="20" value="${h(d.nummer)}"></label></div>${opm===undefined?'':`<label for="f_opm" style="margin-top:12px">Opmerking<textarea id="f_opm" rows="2" maxlength="200">${h(opm)}</textarea></label>`}</details>`;
 let W=null; /* de keuzemenu's: k is leeg, vrij, * of een (soort) dienst */
 const leeg=()=>({k:'',wanneer:'week',dag:'',dienst:'*'});
 function formulier(a){
@@ -335,7 +339,7 @@ function leesDienst(){
   const k=$('f_dienst').value,c=CODES[k]?k:'',code=c||$('f_code').value.trim();if(!k)throw Error('Kies welke dienst het is.');if(!code)throw Error('Geef de dienst een naam.');
   if(!bestaat(c,$('f_datum').value))throw Error('G1 is er niet in het weekend. Kies een andere dienst.');
   if(!c&&(!$('f_van').value||!$('f_tot').value))throw Error('Vul in hoe laat de dienst begint en eindigt.');
-  return{datum:$('f_datum').value,code,soort:c?CODES[c][0]:$('f_soort').value,van:c?CODES[c][1]:$('f_van').value,tot:c?CODES[c][2]:$('f_tot').value,nummer:$('f_nummer')?.value.trim()||'',stalling:$('f_stalling')?.value.trim()||''}}
+  return{datum:$('f_datum').value,code,soort:c?CODES[c][0]:$('f_soort').value,van:c?CODES[c][1]:$('f_van').value,tot:c?CODES[c][2]:$('f_tot').value,nummer:$('f_nummer')?.value.trim()||''}}
 let doel=null; /* de dienst die je wilt hebben */
 function wil(id){
   const a=doel=S.aanbod.find(x=>x.id===id);if(!a)return zeg('Deze dienst is net weg.');
@@ -363,7 +367,7 @@ function bekijk(id){const a=S.aanbod.find(x=>x.id===id);if(!a)return;const al=ge
   blad(lang(a.datum),`<div class="vak"><div class="regel">${regel(a,h(a.naam))}</div><h3>${h(a.naam)} wil hiervoor terug</h3>${wensLijst(a)}${a.opmerking?`<p class="zacht">“${h(a.opmerking)}”</p>`:''}${al?'<p><b>Je voorstel is verstuurd.</b></p>':`<button class="knop p" data-a="wil" data-id="${h(id)}">Ruilen</button>`}${S.ik.beheerder?`<button class="link klein" data-a="weg" data-id="${h(id)}">Als beheerder verwijderen</button>`:''}</div>`)}
 async function overzicht(){
   const r=await api('beheer'),c=r.groepscode,l=S.aanbod,max=25;let d='',t='*Diensten te ruil*\n';
-  for(const a of l.slice(0,max)){if(a.datum!==d)t+=`\n*${kort(d=a.datum)}*\n`;t+=`${a.code} ${tijd(a)} (${a.naam})\nWil: ${wensKort(a)}\n`}
+  for(const a of l.slice(0,max)){if(a.datum!==d)t+=`\n*${kort(d=a.datum)}*\n`;t+=`${a.code} ${tijd(a)} (${a.naam}${a.stalling?', '+a.stalling:''})\nWil: ${wensKort(a)}\n`}
   if(!l.length)t+='\nEr staan nu geen diensten open.\n';if(l.length>max)t+=`\nEn nog ${l.length-max} diensten in de app.\n`;
   t+=`\nBekijken, ruilen of zelf aanbieden:\n${DEMO?'[link naar de website]':url()+(/^[\w-]+$/.test(c)?'#groep-'+c:'')}\nEerste keer? De groepscode is ${c}`;
   blad('Overzicht voor de groepsapp',`<div class="vak"><textarea id="ovtekst" rows="12" aria-label="Tekst van het overzicht">${h(t)}</textarea><button class="knop p" data-a="ovdeel">Deel in WhatsApp</button><button class="knop" data-a="ovkopie">Kopieer de tekst</button></div>`)}
@@ -374,7 +378,7 @@ async function profiel(){
   if(S.ik.beheerder){const r=await api('beheer');b=`<h2 class="kop">Beheer</h2><div class="vak"><label for="b_code">Groepscode<input id="b_code" value="${h(r.groepscode)}"></label><button class="knop" data-a="codeop">Groepscode opslaan</button><button class="knop p" data-a="nodig">Kopieer uitleg en link voor de groepsapp</button>
    <details><summary style="min-height:44px;padding-top:10px;font-weight:700">Mailen instellen (${r.mailAan?'staat aan':'staat nog uit'})</summary><form id="mailform"><label for="m_van">Afzender<input id="m_van" type="email" value="${h(r.afzender)}" required></label><label for="m_sleutel">API-sleutel van Brevo<input id="m_sleutel" type="password" autocomplete="off" ${r.mailAan?'placeholder="Leeg laten is zo houden"':'required'}></label><p class="fout" role="alert"></p><button class="knop p">Opslaan en testmail sturen</button></form></details>
    <h3>${r.leden.length} collega's</h3><div class="lijst">${r.leden.map(l=>l.id===S.ik.id?'':`<div class="rij" style="align-items:center"><b style="flex:2">${h(l.naam)}</b><button class="keus" data-a="pin" data-id="${h(l.id)}" data-n="${h(l.naam)}">Pincode</button><button class="keus" data-a="lidweg" data-id="${h(l.id)}" data-n="${h(l.naam)}">Weg</button></div>`).join('')}</div></div>`}
-  blad('Profiel',`<form id="profielform"><label for="p_naam">Naam<input id="p_naam" maxlength="40" value="${h(S.ik.naam)}" required></label><label for="p_mail">Mailadres<input id="p_mail" type="email" value="${h(S.ik.email)}" required></label><label for="p_tel">Mobiel nummer (hoeft niet)<input id="p_tel" type="tel" value="${h(S.ik.telefoon)}"></label><label for="p_mailen" style="display:flex;align-items:center;gap:12px;min-height:44px"><input id="p_mailen" type="checkbox" style="width:24px;min-height:24px" ${S.ik.mailen?'checked':''}>Mail mij bij een match of voorstel</label><p class="fout" role="alert"></p><button class="knop p">Opslaan</button></form><div class="vak" style="margin-top:12px"><button class="knop" data-a="uit">Uitloggen</button>${S.ik.beheerder?'':'<button class="link klein" data-a="accweg">Mijn account en diensten verwijderen</button>'}</div>${b}`)}
+  blad('Profiel',`<form id="profielform"><label for="p_naam">Naam<input id="p_naam" maxlength="40" value="${h(S.ik.naam)}" required></label><label for="p_mail">Mailadres<input id="p_mail" type="email" value="${h(S.ik.email)}" required></label><label for="p_tel">Mobiel nummer (hoeft niet)<input id="p_tel" type="tel" value="${h(S.ik.telefoon)}"></label>${stalVeld('p_stal',S.ik.stalling)}<label for="p_mailen" style="display:flex;align-items:center;gap:12px;min-height:44px"><input id="p_mailen" type="checkbox" style="width:24px;min-height:24px" ${S.ik.mailen?'checked':''}>Mail mij bij een match of voorstel</label><p class="fout" role="alert"></p><button class="knop p">Opslaan</button></form><div class="vak" style="margin-top:12px"><button class="knop" data-a="uit">Uitloggen</button>${S.ik.beheerder?'':'<button class="link klein" data-a="accweg">Mijn account en diensten verwijderen</button>'}</div>${b}`)}
 const vraag=(t,uitleg,knop,a,data='')=>blad(t,`<div class="vak"><p>${uitleg}</p><div class="rij"><button class="knop" data-a="dicht">Annuleren</button><button class="knop p" data-a="${a}" ${data}>${knop}</button></div></div>`);
 async function kopieer(t,klaar){try{await navigator.clipboard.writeText(t);zeg(klaar)}catch{blad('Kopieer deze tekst',`<textarea id="kopie" rows="9" readonly>${h(t)}</textarea>`);$('kopie').select()}}
 
@@ -385,7 +389,7 @@ const A={
   nieuw:()=>formulier(),over(){slaOver($('kaart').dataset.id)},terug(){over.delete(laatste);laatste=null;bewaar.set('over',[...over]);teken()},opnieuw(){over.clear();bewaar.set('over',[]);teken()},
   wil:e=>wil(e.id),bekijk:e=>bekijk(e.id),eigen:e=>eigen(e.id),wijzig:e=>formulier(S.aanbod.find(a=>a.id===e.id)),
   passend(){S.alleenPassend=!S.alleenPassend;teken()},dagweg(){S.dag='';teken()},
-  uitleg,match,overzicht,ovkopie:()=>kopieer($('ovtekst').value,'Gekopieerd. Plak hem in de groepsapp.'),ovdeel(){const l=document.createElement('a');l.href=wa('',$('ovtekst').value);l.target='_blank';l.rel='noopener';l.click()},
+  mijnstal(){S.mijnStal=!S.mijnStal;teken()},uitleg,match,overzicht,ovkopie:()=>kopieer($('ovtekst').value,'Gekopieerd. Plak hem in de groepsapp.'),ovdeel(){const l=document.createElement('a');l.href=wa('',$('ovtekst').value);l.target='_blank';l.rel='noopener';l.click()},
   anderegeven:geefForm,stuur:e=>stuur(e.id),naarmijn(){dicht();S.tab='mijn';teken();scrollTo(0,0)},
   async ja(e){await api('antwoorden',{p_id:e.id,p_ja:true});await laad();zeg('De ruil is rond. Regel hem samen met de planning.')},
   async nee(e){await api('antwoorden',{p_id:e.id,p_ja:false});await laad()},
@@ -398,7 +402,7 @@ const A={
   accweg:()=>vraag('Account verwijderen?','Je naam, nummer, diensten en voorstellen worden gewist. Dit kun je niet terugdraaien.','Verwijderen','accwegja'),
   async accwegja(){await api('account_weg');token=null;bewaar.set('token',null);S.ik=null;vorig='';dicht();teken()},
   async codeop(){await api('beheer_code',{p_code:$('b_code').value});zeg('Groepscode opgeslagen')},
-  nodig(){const c=$('b_code').value.trim();return kopieer(`*Dienstruil: zo werkt het*\n\n${STAPPEN.map((t,i)=>(i+1)+'. '+t).join('\n')}\n\nEerste keer? Open de link en vul je naam, mailadres en een pincode in. Je hoeft niets te installeren.\n\n${DEMO?'[link naar de website]':url()+(/^[\w-]+$/.test(c)?'#groep-'+c:'')}\nGroepscode: ${c}`,'Gekopieerd. Plak hem in de groepsapp.')},
+  nodig(){const c=$('b_code').value.trim();return kopieer(`*Dienstruil: zo werkt het*\n\n${STAPPEN.map((t,i)=>(i+1)+'. '+t).join('\n')}\n\nEerste keer? Open de link en vul je naam, mailadres, stalling en een pincode in. Je hoeft niets te installeren.\n\n${DEMO?'[link naar de website]':url()+(/^[\w-]+$/.test(c)?'#groep-'+c:'')}\nGroepscode: ${c}`,'Gekopieerd. Plak hem in de groepsapp.')},
   pin:e=>blad('Nieuwe pincode',`<form id="pinform" data-id="${h(e.id)}"><label for="n_pin">Tijdelijke pincode voor ${h(e.n)}<input id="n_pin" inputmode="numeric" autocomplete="off" required></label><p class="fout" role="alert"></p><button class="knop p">Opslaan</button></form>`),
   lidweg:e=>vraag(h(e.n)+' verwijderen?','Het account en alle diensten van deze collega worden gewist. Dit kun je niet terugdraaien.','Verwijderen','lidwegja',`data-id="${h(e.id)}"`),
   async lidwegja(e){await api('beheer_lid_weg',{p_lid:e.id});await laad();await profiel()}
@@ -410,17 +414,18 @@ document.addEventListener('click',async ev=>{
   try{await A[b.dataset.a](b.dataset,b)}catch(e){zeg(e.message);laad().catch(()=>{})}finally{delete b.dataset.bezig}
 });
 document.addEventListener('change',e=>{const k=e.target.dataset?.w;if(k){W.w[+e.target.dataset.i][k]=e.target.value;if(k==='k'||k==='wanneer'){wens();$(e.target.id)?.focus()}}
+  if(e.target.matches?.('[data-stal]')){const x=$(e.target.id+'_a');x.hidden=e.target.value!=='anders';if(!x.hidden)x.focus()}
   if(e.target.id==='f_dienst')$('anders').hidden=e.target.value!=='anders';if(e.target.id==='soortfilter'){S.f=e.target.value?[e.target.value]:[];teken()}
   if(e.target.id==='f_datum'){const f=$('f_dienst'),o=f.querySelector('[value=G1]');o.disabled=!bestaat('G1',e.target.value);if(o.disabled&&f.value==='G1')f.value=''}if(e.target.id==='dagfilter'){S.dag=e.target.value;teken()}});
 document.addEventListener('submit',async ev=>{
   ev.preventDefault();const f=ev.target,k=f.querySelector('.knop.p'),fout=f.querySelector('.fout');k.disabled=true;fout.textContent='';
   try{
-    if(f.id==='inlogform'){const r=S.inlog?await api('inloggen',{p_email:$('mail').value,p_pin:$('pin').value}):await api('aanmelden',{p_naam:$('naam').value,p_email:$('mail').value,p_telefoon:$('mobiel').value,p_pin:$('pin').value,p_groepscode:$('groep').value});
+    if(f.id==='inlogform'){const r=S.inlog?await api('inloggen',{p_email:$('mail').value,p_pin:$('pin').value}):await api('aanmelden',{p_naam:$('naam').value,p_email:$('mail').value,p_telefoon:$('mobiel').value,p_stalling:leesStal('stal'),p_pin:$('pin').value,p_groepscode:$('groep').value});
       token=r.token;if(!DEMO)bewaar.set('token',token);vorig='';if(uitnodiging())S.tab='alle';if(location.hash)history.replaceState(null,'',location.pathname);await laad()}
     if(f.id==='dienstform'){const v=leesDienst(),wensen=leesWensen();if(!wensen.length)throw Error('Kies bij 1e keus wat je terug wilt.');if(wensen.some(w=>w.wanneer==='dag'&&w.dag===v.datum))throw Error('Je wilt vrij op die datum. Kies een andere datum om te werken.');
       const r=await api('plaatsen',{p_dienst:{...v,id:W.id,wensen,openbaar:true,opmerking:$('f_opm').value.trim()}});await laad();eigen(r.id);zeg('Je dienst staat erin.')}
     if(f.id==='geefform'){const r=await api('plaatsen',{p_dienst:{...leesDienst(),wensen:[],opmerking:'',openbaar:false}});await stuur(r.id)}
-    if(f.id==='profielform'){await api('profiel',{p_naam:$('p_naam').value,p_email:$('p_mail').value,p_telefoon:$('p_tel').value,p_mailen:$('p_mailen').checked});await laad();dicht();zeg('Opgeslagen')}
+    if(f.id==='profielform'){await api('profiel',{p_naam:$('p_naam').value,p_email:$('p_mail').value,p_telefoon:$('p_tel').value,p_stalling:leesStal('p_stal'),p_mailen:$('p_mailen').checked});await laad();dicht();zeg('Opgeslagen')}
     if(f.id==='mailform'){await api('beheer_mail',{p_sleutel:$('m_sleutel').value,p_afzender:$('m_van').value,p_site:url()});dicht();zeg('Opgeslagen. Kijk of de testmail binnenkomt.')}
     if(f.id==='pinform'){await api('beheer_pin',{p_lid:f.dataset.id,p_pin:$('n_pin').value});dicht();zeg('Pincode opgeslagen')}
   }catch(e){fout.textContent=e.message}finally{k.disabled=false}
