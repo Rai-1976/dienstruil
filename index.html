@@ -85,7 +85,7 @@ nav b{position:absolute;top:5px;left:calc(50% + 8px);background:var(--rood);colo
 .dag{margin:18px 0 8px;font-size:17px;font-weight:700}
 .regel{display:grid;grid-template-columns:62px minmax(0,1fr);gap:12px;align-items:center;width:100%;text-align:left;background:var(--vlak);border-radius:14px;padding:10px 12px 10px 10px}
 .tegel{border-radius:10px;min-height:56px;display:grid;place-items:center;font-size:22px;font-weight:900;padding:2px;overflow:hidden}
-.tegel.lang{font-size:14px}
+.tegel.lang{font-size:14px}.tegel.half{font-size:19px}
 .filter{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .keus{border-radius:10px;border:2px solid var(--lijn);padding:4px 13px;font-weight:700;min-height:44px;background:var(--bg)}
 .keus[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -144,6 +144,8 @@ const vandaag=()=>ymd(new Date());
 const ma=s=>plus(s,-((dt(s).getDay()+6)%7));
 const lang=s=>dt(s).toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const kort=s=>dt(s).toLocaleDateString('nl-NL',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+/* In het weekend heten de diensten V1Za, DZo enzovoort. Opgeslagen wordt altijd de gewone code, zodat het zoeken naar matches gelijk blijft. */
+const dagCode=(c,datum)=>CODES[c]&&datum&&bestaat(c,datum)?c+({6:'Za',0:'Zo'}[dt(datum).getDay()]||''):c;
 const min=t=>{const[a,b]=t.split(':').map(Number);return a*60+b};
 const klok=m=>{m=((m%1440)+1440)%1440;return p2(Math.floor(m/60))+':'+p2(m%60)};
 const eind=d=>min(d.tot)+(min(d.tot)<=min(d.van)?1440:0);
@@ -232,28 +234,33 @@ let over=new Set(bewaar.get('over')||[]),laatste=null,sleep=false,vorig='';
 const mijn=()=>S.aanbod.filter(a=>a.lid===S.ik.id);
 const gevraagdDoorMij=()=>new Set(S.voorstellen.filter(v=>v.vanLid===S.ik.id&&v.status==='open').map(v=>v.gevraagd.id));
 const anderen=()=>{const g=gevraagdDoorMij();return S.aanbod.filter(a=>a.lid!==S.ik.id&&!g.has(a.id))};
+let begin=true;
 async function laad(){
   if(!token){teken();return}
   const o=await api('overzicht'),j=JSON.stringify(o);
   if(j===vorig&&S.ik)return;
-  vorig=j;Object.assign(S,o);adres();if(!sleep)teken();
+  vorig=j;Object.assign(S,o);adres();
+  /* Bij het openen eerst je matches en de voorstellen aan jou, als die er zijn */
+  if(begin){begin=false;if(mijnMatches().length||S.voorstellen.some(v=>v.status==='open'&&v.naarLid===S.ik.id))S.tab='mijn'}
+  if(!sleep)teken();
 }
 
 /* ---------- Bouwstenen ---------- */
 const tijd=d=>vrij(d)?'Vrije dag':d.van+' – '+d.tot;
-const metCode=d=>vrij(d)?'Vrije dag':d.code+', '+tijd(d);
-const naamVan=d=>vrij(d)?'Vrij':d.code;
-const tegel=d=>`<span class="tegel s-${h(d.soort)} ${d.code.length>3?'lang':''}">${h(naamVan(d))}</span>`;
+const metCode=d=>vrij(d)?'Vrije dag':dagCode(d.code,d.datum)+', '+tijd(d);
+const naamVan=d=>vrij(d)?'Vrij':dagCode(d.code,d.datum);
+const tegel=d=>`<span class="tegel s-${h(d.soort)} ${naamVan(d).length>4?'lang':naamVan(d).length>3?'half':''}">${h(naamVan(d))}</span>`;
 const extra=d=>[d.nummer&&'dienst '+d.nummer,d.stalling].filter(Boolean).join(', ');
 const regel=(d,onder='')=>`${tegel(d)}<span><b>${h(kort(d.datum))}, ${h(metCode(d))}</b><br><span class="klein zacht">${onder}${extra(d)?(onder?' · ':'')+h(extra(d)):''}</span></span>`;
 const dNaam=k=>({'*':'Elke dienst',vroeg:'Elke V',laat:'Elke L',gebroken:'Elke G',dag:'D',tussen:'T'})[k]||k;
-const wensTekst=(w,a)=>vrij(a)?(w.wat==='dienst'?'Werken op deze dag: '+dNaam(w.dienst).replace(/^Elke/,'elke'):'Vrij '+({week:'op een andere dag die week',alles:'op een andere dag'}[w.wanneer]||'op '+kort(w.dag))):w.wat==='geen'?'Vrij, zonder iets terug te werken':w.wat==='dienst'?dNaam(w.dienst)+', zelfde dag':'Vrij, en dan werken '+({week:'op een andere dag die week',alles:'op een andere dag'}[w.wanneer]||'op '+kort(w.dag))+(w.dienst==='*'?'':': '+dNaam(w.dienst));
+const wensDienst=(w,a)=>dagCode(dNaam(w.dienst),w.wat==='dienst'?a.datum:w.wanneer==='dag'?w.dag:'');
+const wensTekst=(w,a)=>vrij(a)?(w.wat==='dienst'?'Werken op deze dag: '+wensDienst(w,a).replace(/^Elke/,'elke'):'Vrij '+({week:'op een andere dag die week',alles:'op een andere dag'}[w.wanneer]||'op '+kort(w.dag))):w.wat==='geen'?'Vrij, zonder iets terug te werken':w.wat==='dienst'?wensDienst(w,a)+', zelfde dag':'Vrij, en dan werken '+({week:'op een andere dag die week',alles:'op een andere dag'}[w.wanneer]||'op '+kort(w.dag))+(w.dienst==='*'?'':': '+wensDienst(w,a));
 const wensKort=a=>a.wensen.length?wensTekst(a.wensen[0],a)+(a.wensen.length>1?` (+${a.wensen.length-1})`:''):'';
 const wensLijst=(a,max=9)=>`<ol class="wensen">${a.wensen.slice(0,max).map(w=>`<li>${h(wensTekst(w,a))}</li>`).join('')}</ol>${a.wensen.length>max?`<p class="klein zacht">en nog ${a.wensen.length-max}</p>`:''}`;
 const wa=(tel,t)=>`https://wa.me/${tel?encodeURIComponent(tel):''}?text=${encodeURIComponent(t)}`;
 const appKnop=(tel,naam,t,p)=>tel?`<a class="knop ${p?'p':''}" target="_blank" rel="noopener" href="${h(wa(tel,t))}">App ${h(naam)}</a>`:'';
 const url=()=>DEMO?'':location.origin+location.pathname+(S.code?'#groep-'+S.code:'');
-const inTekst=d=>vrij(d)?`vrije dag op ${lang(d.datum)}`:`${d.code} op ${lang(d.datum)}, ${tijd(d)}${extra(d)?' ('+extra(d)+')':''}`;
+const inTekst=d=>vrij(d)?`vrije dag op ${lang(d.datum)}`:`${naamVan(d)} op ${lang(d.datum)}, ${tijd(d)}${extra(d)?' ('+extra(d)+')':''}`;
 const rust=d=>vrij(d)?'':`Bij 11 uur rust: de dag ervoor uiterlijk om ${klok(min(d.van)-660)} klaar, daarna niet eerder beginnen dan ${klok(eind(d)+660)}.`;
 function tekening(s){
   const nacht=s==='nacht',laat=s==='laat',zon={vroeg:[285,120],dag:[285,58],tussen:[300,84],gebroken:[90,118],laat:[290,132],nacht:[292,56],vrij:[290,52]}[s];
@@ -334,10 +341,11 @@ function ruilKaart(v){
   else{k=`<p><b>${STAP[v.status]}</b></p>`;
    if(['akkoord','ingediend'].includes(v.status))k+=`<button class="knop p" data-a="kopieer" data-id="${h(v.id)}">Kopieer tekst voor de planning</button>${appKnop(v.tel,ander,`Hoi ${ander}, onze ruil is rond. Zullen we hem samen regelen met de planning?`)}<div class="rij"><button class="knop" data-a="st" data-s="afgekeurd" data-id="${h(v.id)}">Gaat niet door</button><button class="knop" data-a="st" data-s="goedgekeurd" data-id="${h(v.id)}">Is geregeld</button></div>`}
   return`<article class="ruil"><h3>${h(ander)}</h3><div class="regel">${krijg?regel(krijg,'Jij krijgt'):'<span class="tegel" style="background:var(--bg)">0</span><span><b>Jij krijgt niets terug</b></span>'}</div><div class="regel">${geef?regel(geef,'Jij geeft'):'<span class="tegel" style="background:var(--bg)">0</span><span><b>Jij geeft niets</b><br><span class="klein zacht">Extra dienst</span></span>'}</div>${betekenis(v.gevraagd,v.naarNaam,v.geboden,v.vanNaam)}${v.opmerking?`<p class="zacht">${h(v.vanNaam)}: “${h(v.opmerking)}”</p>`:''}${k}</article>`}
-const matchKnop=(m,a)=>`<button class="regel" data-a="match" data-m="${h(m.id)}" data-id="${h(a.id)}">${tegel(a)}<span><b>${h(a.naam)}: ${h(kort(a.datum))}, ${h(metCode(a))}</b><br><span class="klein zacht">Voor jouw ${vrij(m)?'vrije dag':h(m.code)} van ${h(kort(m.datum))}. ${h(matchTekst(m,a))}</span></span></button>`;
+const matchKnop=(m,a)=>`<button class="regel" data-a="match" data-m="${h(m.id)}" data-id="${h(a.id)}">${tegel(a)}<span><b>${h(a.naam)}: ${h(kort(a.datum))}, ${h(metCode(a))}</b><br><span class="klein zacht">Voor jouw ${vrij(m)?'vrije dag':h(naamVan(m))} van ${h(kort(m.datum))}. ${h(matchTekst(m,a))}</span></span></button>`;
+const mijnMatches=()=>mijn().flatMap(m=>matches(m).map(a=>[m,a])).filter(([m,a])=>!S.voorstellen.some(x=>x.status==='open'&&x.vanLid===a.lid&&x.gevraagd.id===m.id&&x.geboden?.id===a.id));
 function mijnScherm(){
   const v=S.voorstellen,I=S.ik.id,deel=(t,l)=>l.length?`<h2 class="kop">${t}</h2>${l.map(ruilKaart).join('')}`:'';
-  const mt=mijn().flatMap(m=>matches(m).map(a=>[m,a])).filter(([m,a])=>!v.some(x=>x.status==='open'&&x.vanLid===a.lid&&x.gevraagd.id===m.id&&x.geboden?.id===a.id));
+  const mt=mijnMatches();
   return deel('Voorstellen aan jou',v.filter(x=>x.status==='open'&&x.naarLid===I))+(mt.length?`<h2 class="kop">Matches voor jou</h2><div class="lijst">${mt.map(([m,a])=>matchKnop(m,a)).join('')}</div>`:'')+deel('Ruil rond',v.filter(x=>['akkoord','ingediend'].includes(x.status)))+deel('Door jou gevraagd',v.filter(x=>x.status==='open'&&x.vanLid===I))+
   `<h2 class="kop">Mijn aangeboden diensten</h2><div class="lijst">${mijn().map(a=>`<button class="regel" data-a="eigen" data-id="${h(a.id)}">${regel(a,'1. '+h(wensKort(a)))}</button>`).join('')||'<p class="zacht">Je biedt nog niets aan.</p>'}</div><button class="knop" style="margin-top:10px" data-a="nieuw">Dienst aanbieden</button>`+
   deel('Afgehandeld',v.filter(x=>['goedgekeurd','afgekeurd','nee'].includes(x.status)))}
@@ -362,16 +370,16 @@ const STALLEN=['Koningsweg','Peizerweg']; /* hier kun je stallingen toevoegen */
 const stalVeld=(id,w='')=>{const los=w&&!STALLEN.includes(w);return`<label for="${id}">Stalling<select id="${id}" data-stal required><option value="">Kies je stalling</option>${STALLEN.map(x=>`<option ${x===w?'selected':''}>${x}</option>`).join('')}<option value="anders" ${los?'selected':''}>Andere stalling</option></select><input id="${id}_a" maxlength="40" placeholder="Naam van je stalling" aria-label="Naam van je stalling" value="${los?h(w):''}" ${los?'':'hidden'}></label>`};
 const leesStal=id=>{const v=$(id).value==='anders'?$(id+'_a').value.trim():$(id).value;if(!v)throw Error('Kies je stalling.');return v};
 const opties=(o,k)=>Object.entries(o).map(([v,t])=>`<option value="${v}" ${v===k?'selected':''}>${t}</option>`).join('');
-const codeOpties=k=>opties(Object.fromEntries(Object.entries(CODES).map(([c,x])=>[c,`${c} (${x[1]} – ${x[2]})`])),k);
+const codeOpties=(k,datum)=>opties(Object.fromEntries(Object.entries(CODES).filter(([c])=>c===k||bestaat(c,datum)).map(([c,x])=>[c,`${dagCode(c,datum)} (${x[1]} – ${x[2]})`])),k);
 const ELKE={vroeg:'Elke vroege dienst',dag:'Elke dagdienst',tussen:'Elke tussendienst',gebroken:'Elke gebroken dienst',laat:'Elke late dienst'};
 /* Hoe goed past het? Bij een bijna-match staat erbij wat er anders is. */
-const matchTekst=(m,a)=>bijna(m,a)||bijna(a,m)?'Bijna-match. '+[bijna(m,a)&&(vrij(a)?'Jij wilt er eigenlijk een andere dag voor werken':`Jij zoekt ${dNaam(m.wensen[keus(m,a)].dienst)}, dit is ${a.code}`),bijna(a,m)&&(vrij(m)?`${a.naam} wil er eigenlijk een andere dag voor werken`:`${a.naam} zoekt ${dNaam(a.wensen[keus(a,m)].dienst)}, jij hebt ${m.code}`)].filter(Boolean).join('. '):`Match: ${nr(keus(m,a))} voor jou, ${nr(keus(a,m))} voor ${a.naam}`;
+const matchTekst=(m,a)=>bijna(m,a)||bijna(a,m)?'Bijna-match. '+[bijna(m,a)&&(vrij(a)?'Jij wilt er eigenlijk een andere dag voor werken':`Jij zoekt ${wensDienst(m.wensen[keus(m,a)],m)}, dit is ${naamVan(a)}`),bijna(a,m)&&(vrij(m)?`${a.naam} wil er eigenlijk een andere dag voor werken`:`${a.naam} zoekt ${wensDienst(a.wensen[keus(a,m)],a)}, jij hebt ${naamVan(m)}`)].filter(Boolean).join('. '):`Match: ${nr(keus(m,a))} voor jou, ${nr(keus(a,m))} voor ${a.naam}`;
 /* Wat betekent een ruil met een vrije dag? x is van persoon p, y van persoon q; p krijgt y en q krijgt x. */
 function betekent(x,p,y,q){
   if(!x||!y||!vrij(x)&&!vrij(y))return[];
   if(vrij(x)&&vrij(y))return[`${q} is vrij op ${lang(x.datum)}. ${p} werkt dan de dienst van ${q}.`,`${p} is vrij op ${lang(y.datum)}. ${q} werkt dan de dienst van ${p}.`];
   if(vrij(y))return betekent(y,q,x,p);
-  const uit=[`${q} is vrij op ${lang(x.datum)}. ${p} werkt dan ${y.code} (${tijd(y)}).`],W=x.wensen.filter(w=>w.wat==='vrij'),V=y.wensen.filter(w=>w.wat==='vrij');
+  const uit=[`${q} is vrij op ${lang(x.datum)}. ${p} werkt dan ${naamVan(y)} (${tijd(y)}).`],W=x.wensen.filter(w=>w.wat==='vrij'),V=y.wensen.filter(w=>w.wat==='vrij');
   const par=W.flatMap(w=>V.filter(v=>samen(x.datum,w,v)).map(v=>[w,v]))[0],extra=x.wensen.some(w=>w.wat==='dienst'&&lijktOp(w,y)),w=par?.[0]||(extra?null:W[0]||V[0]);
   if(!w)uit.push(`${p} werkt daarmee een dienst extra.`);
   else{const dag=[w,par?.[1]].find(z=>z?.wanneer==='dag')?.dag;uit.push(dag?`${p} is vrij op ${lang(dag)}. ${q} werkt dan de dienst van ${p}.`:`${q} werkt daarvoor een andere dag voor ${p}. Spreek samen af welke dag.`)}
@@ -379,7 +387,9 @@ function betekent(x,p,y,q){
 const betekenis=(x,p,y,q)=>{const l=betekent(x,p,y,q);return l.length?`<div><h3>Dit spreken jullie af</h3>${l.map(t=>`<p>${h(t)}</p>`).join('')}</div>`:''};
 const LETTER={vroeg:'V (maakt niet uit welke)',laat:'L (maakt niet uit welke)',gebroken:'G (maakt niet uit welke)'};
 const precies=k=>({dag:'D',tussen:'T'})[k]||k;
-const dienstVelden=(d,titel)=>{const los=d.code&&!CODES[d.code]&&!vrij(d);return`<label for="f_dienst">${titel}<select id="f_dienst" required><option value="">Maak een keuze</option><option value="vrij" ${vrij(d)?'selected':''}>Vrije dag (ik kan dan werken)</option>${codeOpties(d.code)}<option value="anders" ${los?'selected':''}>Staat er niet bij</option></select></label>
+const dienstOpties=(k,datum)=>`<option value="">${datum||k?'Maak een keuze':'Kies eerst de dag'}</option><option value="vrij" ${k==='vrij'?'selected':''}>Vrije dag (ik kan dan werken)</option>${codeOpties(k,datum)}<option value="anders" ${k==='anders'?'selected':''}>Staat er niet bij</option>`;
+const wensOpties=w=>`<option value="*">Elke dienst is goed</option><optgroup label="Soort dienst">${opties(LETTER,w.dienst)}</optgroup><optgroup label="Precieze dienst">${codeOpties(w.dienst,w.wanneer==='dag'?w.dag:'')}</optgroup>`;
+const dienstVelden=(d,titel)=>{const los=d.code&&!CODES[d.code]&&!vrij(d);return`<label for="f_dienst">${titel}<select id="f_dienst" required ${d.datum||d.code?'':'disabled'}>${dienstOpties(vrij(d)?'vrij':los?'anders':d.code,d.datum)}</select></label>
   <div id="anders" class="vak" ${los?'':'hidden'}><div class="rij"><label for="f_code">Naam<input id="f_code" maxlength="12" value="${los?h(d.code):''}"></label><label for="f_soort">Soort<select id="f_soort">${opties(SOORT,d.soort)}</select></label></div>
   <div class="rij"><label for="f_van">Begin<input id="f_van" type="time" value="${h(d.van)}"></label><label for="f_tot">Einde<input id="f_tot" type="time" value="${h(d.tot)}"></label></div></div>`};
 const datumVeld=(d,titel)=>`<label for="f_datum">${titel}<input id="f_datum" type="date" min="${vandaag()}" value="${h(d.datum)}" required></label>`;
@@ -394,13 +404,13 @@ function formulier(a){
    <label for="f_opm">Opmerking (hoeft niet)<textarea id="f_opm" rows="2" maxlength="200" placeholder="Bijvoorbeeld: liefst vroeg klaar">${h(d.opmerking)}</textarea></label>
    ${a?'<p class="klein zacht">Lopende voorstellen op deze dienst vervallen als je hem wijzigt.</p>':''}<p class="fout" role="alert"></p><button class="knop p">${a?'Opslaan':'Aanbieden'}</button></form>`);wens()}
 function wens(){
-  const v=$('f_dienst').value==='vrij';if(v){for(const w of W.w)if(w.wanneer==='geen')w.wanneer='dag';if(W.w.every(w=>!w.k))W.w[0]={...leeg(),k:'vrij',wanneer:'dag'}}
+  const dag=$('f_datum').value,v=$('f_dienst').value==='vrij';if(v){for(const w of W.w)if(w.wanneer==='geen')w.wanneer='dag';if(W.w.every(w=>!w.k))W.w[0]={...leeg(),k:'vrij',wanneer:'dag'}}
   $('wensbij').hidden=!v||W.w.length>=6;$('wenskop').textContent=v?'Wanneer wil je zelf vrij zijn?':'Wat wil je ervoor terug?';$('wensuitleg').hidden=!v;
-  $('wensen').innerHTML=W.w.map((w,i)=>`<div class="wrij"><label for="w_k_${i}"><span>${nr(i)}${i?' <span class="zacht" style="font-weight:400">(hoeft niet)</span>':''}</span><select id="w_k_${i}" data-w="k" data-i="${i}"><option value="">Kies een dienst of vrij</option><option value="vrij" ${w.k==='vrij'?'selected':''}>${v?'Vrij op een andere dag':'Vrij op deze dag'}</option><option value="*" ${w.k==='*'?'selected':''}>${v?'Werken op deze dag, elke dienst is goed':'Elke dienst is goed'}</option><optgroup label="${v?'Werken op deze dag':'Soort dienst'}">${opties(LETTER,w.k)}</optgroup><optgroup label="Precieze dienst">${codeOpties(w.k)}</optgroup></select></label>
+  $('wensen').innerHTML=W.w.map((w,i)=>`<div class="wrij"><label for="w_k_${i}"><span>${nr(i)}${i?' <span class="zacht" style="font-weight:400">(hoeft niet)</span>':''}</span><select id="w_k_${i}" data-w="k" data-i="${i}" ${dag?'':'disabled'}><option value="">${dag?'Kies een dienst of vrij':'Kies eerst de dag'}</option><option value="vrij" ${w.k==='vrij'?'selected':''}>${v?'Vrij op een andere dag':'Vrij op deze dag'}</option><option value="*" ${w.k==='*'?'selected':''}>${v?'Werken op deze dag, elke dienst is goed':'Elke dienst is goed'}</option><optgroup label="${v?'Werken op deze dag':'Soort dienst'}">${opties(LETTER,w.k)}</optgroup><optgroup label="Precieze dienst">${codeOpties(w.k,dag)}</optgroup></select></label>
    ${v&&w.k&&w.k!=='vrij'?'<p class="klein zacht">Je werkt dan een dienst extra.</p>':''}
    ${w.k==='vrij'?`<label for="w_wanneer_${i}">${v?'Wanneer wil je dan vrij zijn?':'Wanneer wil je dan werken?'}<select id="w_wanneer_${i}" data-w="wanneer" data-i="${i}">${opties({...(v?{dag:'Op een datum die ik kies'}:{}),week:'Andere dag in die week',dag:'Op een datum die ik kies',alles:'Dag maakt niet uit',...(v?{}:{geen:'Niet, ik geef de dienst weg'})},w.wanneer)}</select></label>
    ${w.wanneer==='dag'?`<label for="w_dag_${i}">Op welke datum?<input id="w_dag_${i}" data-w="dag" data-i="${i}" type="date" min="${vandaag()}" value="${h(w.dag)}" required></label>`:''}
-   ${v||w.wanneer==='geen'?'':`<label for="w_dienst_${i}">Welke dienst wil je dan?<select id="w_dienst_${i}" data-w="dienst" data-i="${i}"><option value="*">Elke dienst is goed</option><optgroup label="Soort dienst">${opties(LETTER,w.dienst)}</optgroup><optgroup label="Precieze dienst">${codeOpties(w.dienst)}</optgroup></select></label>`}`:''}</div>`).join('')}
+   ${v||w.wanneer==='geen'?'':`<label for="w_dienst_${i}">Welke dienst wil je dan?<select id="w_dienst_${i}" data-w="dienst" data-i="${i}">${wensOpties(w)}</select></label>`}`:''}</div>`).join('')}
 const leesWensen=()=>W.w.filter(w=>w.k).map(w=>w.k!=='vrij'?{wat:'dienst',wanneer:'zelfde',dag:'',dienst:w.k}:w.wanneer==='geen'?{wat:'geen',wanneer:'zelfde',dag:'',dienst:'*'}:{wat:'vrij',wanneer:w.wanneer,dag:w.wanneer==='dag'?w.dag:'',dienst:w.dienst});
 function leesDienst(){
   if($('f_dienst').value==='vrij')return{datum:$('f_datum').value,code:'VRIJ',soort:'vrij',van:'00:00',tot:'00:00',nummer:''};
@@ -418,10 +428,11 @@ function wil(id){
   const orde=x=>{const k=keus(a,x);return k<0?99:k+(bijna(a,x)?20:0)};
   const l=mijn().filter(m=>paarKan(a,m)).sort((x,y)=>orde(x)-orde(y)||x.datum.localeCompare(y.datum)),w=a.wensen[0];
   const dagen=vrij(a)?a.wensen.filter(x=>x.wat==='vrij'&&x.wanneer==='dag'&&x.dag>=vandaag()).map(x=>x.dag):[];
+  const gd=vrij(a)&&w?.wat==='vrij'?(w.wanneer==='dag'?a.datum:''):w?.wanneer==='dag'?w.dag:w?.wat==='vrij'?'':a.datum;
   blad(lang(a.datum),`<div class="vak"><div class="regel">${regel(a,h(a.naam)+' biedt')}</div><p class="klein zacht">${h(rust(a))}</p><h3>${h(a.naam)} wil hiervoor terug</h3>${wensLijst(a)}${a.opmerking?`<p class="zacht">“${h(a.opmerking)}”</p>`:''}${reageer(a)}
    ${al?'<p><b>Je hebt hier al een voorstel voor gedaan.</b> Je kunt nog een andere dienst voorstellen.</p>':''}${OPM}${dagen.length?`<div class="vak"><h3>Ben jij vrij op een van deze dagen?</h3><p class="klein zacht">Jij krijgt dan ${h(lang(a.datum))} vrij, en ${h(a.naam)} krijgt jouw vrije dag.</p>${dagen.map(d=>`<button class="knop p" data-a="ruilvrij" data-d="${h(d)}">Ja, ik ruil mijn vrije ${h(lang(d))}</button>`).join('')}</div>`:''}${over}
    ${a.wensen.length===1&&over?'':`${l.length?`<h3>Ruilen met iets wat je al aanbiedt</h3><div class="lijst">${l.map(m=>`<button class="regel" data-a="stuur" data-id="${h(m.id)}">${regel(m,keus(a,m)>=0?`<b style="color:var(--ok)">${bijna(a,m)?'Lijkt op de ':''}${nr(keus(a,m))} van ${h(a.naam)}</b>`:'Anders dan gevraagd, vragen mag')}</button>`).join('')}</div>`:''}
-   <form id="geefform" class="wrij" style="gap:14px"><h3>${l.length?'Of ik heb iets anders':'Ik heb hier iets voor'}</h3>${datumVeld({datum:vrij(a)&&w?.wat==='vrij'?(w.wanneer==='dag'?a.datum:''):w?.wanneer==='dag'?w.dag:w?.wat==='vrij'?'':a.datum},'Op welke dag?')}${dienstVelden(vrij(a)&&w?.wat==='vrij'&&w.wanneer!=='dag'?{code:'VRIJ',soort:'vrij',van:'',tot:''}:{code:'',soort:'vroeg',van:'',tot:''},'Wat heb jij die dag?')}<p class="fout" role="alert"></p><button class="knop p">Stel deze ruil voor</button></form>`}
+   <form id="geefform" class="wrij" style="gap:14px"><h3>${l.length?'Of ik heb iets anders':'Ik heb hier iets voor'}</h3>${datumVeld({datum:gd},'Op welke dag?')}${dienstVelden(vrij(a)&&w?.wat==='vrij'&&w.wanneer!=='dag'?{code:'VRIJ',soort:'vrij',van:'',tot:'',datum:gd}:{code:'',soort:'vroeg',van:'',tot:'',datum:gd},'Wat heb jij die dag?')}<p class="fout" role="alert"></p><button class="knop p">Stel deze ruil voor</button></form>`}
    ${S.ik.beheerder?`<button class="link klein" data-a="weg" data-id="${h(id)}">Als beheerder verwijderen</button>`:''}</div>`)}
 async function stuur(geboden){
   const opm=$('v_opm')?.value.trim()||'';
@@ -436,7 +447,7 @@ function match(e){const a=S.aanbod.find(x=>x.id===e.id),m=S.aanbod.find(x=>x.id=
   blad('Match met '+a.naam,`<div class="vak"><div class="regel">${regel(a,'Jij krijgt')}</div><div class="regel">${regel(m,'Jij geeft')}</div>${vrij(a)||vrij(m)?betekenis(m,S.ik.naam,a,a.naam):a.datum!==m.datum?`<p><b>Jij bent vrij op ${h(lang(m.datum))}</b> en werkt op ${h(lang(a.datum))}.</p>`:''}<p class="klein zacht">${h(rust(a))}</p>${OPM}<button class="knop p" data-a="stuur" data-id="${h(m.id)}">Stel deze ruil voor</button></div>`)}
 async function overzicht(){
   const l=S.aanbod,max=25;let d='',t='*Diensten te ruil*\n';
-  for(const a of l.slice(0,max)){if(a.datum!==d)t+=`\n*${kort(d=a.datum)}*\n`;t+=`${vrij(a)?'Vrije dag':a.code+' '+tijd(a)} (${a.naam}${a.stalling?', '+a.stalling:''})\nWil: ${wensKort(a)}\n`}
+  for(const a of l.slice(0,max)){if(a.datum!==d)t+=`\n*${kort(d=a.datum)}*\n`;t+=`${vrij(a)?'Vrije dag':naamVan(a)+' '+tijd(a)} (${a.naam}${a.stalling?', '+a.stalling:''})\nWil: ${wensKort(a)}\n`}
   if(!l.length)t+='\nEr staan nu geen diensten open.\n';if(l.length>max)t+=`\nEn nog ${l.length-max} diensten in de app.\n`;
   t+=`\nBekijken, ruilen of zelf aanbieden:\n${DEMO?'[link naar de website]':url()+''}`;
   pdf=null;
@@ -540,13 +551,15 @@ document.addEventListener('click',async ev=>{
 document.addEventListener('change',e=>{const k=e.target.dataset?.w;if(k){W.w[+e.target.dataset.i][k]=e.target.value;if(k==='k'||k==='wanneer'){wens();$(e.target.id)?.focus()}}
   if(e.target.matches?.('[data-stal]')){const x=$(e.target.id+'_a');x.hidden=e.target.value!=='anders';if(!x.hidden)x.focus()}
   if(e.target.id==='f_dienst'){$('anders').hidden=e.target.value!=='anders';if($('wensen'))wens()}if(e.target.id==='soortfilter'){S.f=e.target.value?[e.target.value]:[];teken()}
-  if(e.target.id==='f_datum'){const f=$('f_dienst'),o=f.querySelector('[value=G1]');o.disabled=!bestaat('G1',e.target.value);if(o.disabled&&f.value==='G1')f.value=''}if(e.target.id==='dagfilter'){S.dag=e.target.value;teken()}});
+  if(e.target.id==='f_datum'){const f=$('f_dienst'),k=f.value,dag=e.target.value;f.innerHTML=dienstOpties(bestaat(k,dag)?k:'',dag);f.disabled=!dag&&!k;if($('wensen')){for(const w of W.w)if(!bestaat(w.k,dag))w.k='';wens()}}
+  if(k==='dag'){const w=W.w[+e.target.dataset.i],x=$('w_dienst_'+e.target.dataset.i);if(!bestaat(w.dienst,w.dag))w.dienst='*';if(x)x.innerHTML=wensOpties(w)}
+  if(e.target.id==='dagfilter'){S.dag=e.target.value;teken()}});
 document.addEventListener('submit',async ev=>{
   ev.preventDefault();const f=ev.target,k=f.querySelector('.knop.p')||f.querySelector('.knop'),fout=f.querySelector('.fout');k.disabled=true;fout.textContent='';
   try{
     for(const[v,t]of[['appen','mobiel'],['p_appen','p_tel']])if(f.contains($(v))&&$(v).checked&&!$(t).value.trim())throw Error('Vul je mobiele nummer in, of zet het vakje voor appen uit.');
     if(f.id==='inlogform'){const r=S.inlog?await api('inloggen',{p_email:$('mail').value,p_pin:$('pin').value}):await api('aanmelden',{p_naam:$('naam').value,p_email:$('mail').value,p_telefoon:$('mobiel').value,p_stalling:leesStal('stal'),p_pin:$('pin').value,p_groepscode:uitnodiging()||bewaar.get('code')||'',p_appen:$('appen').checked});
-      token=r.token;if(!DEMO)bewaar.set('token',token);vorig='';if(uitnodiging())S.tab='alle';if(location.hash)history.replaceState(null,'',location.pathname);await laad()}
+      begin=true;token=r.token;if(!DEMO)bewaar.set('token',token);vorig='';if(uitnodiging())S.tab='alle';if(location.hash)history.replaceState(null,'',location.pathname);await laad()}
     if(f.id==='dienstform'){const v=leesDienst(),wensen=leesWensen();if(!wensen.length)throw Error('Kies bij 1e keus wat je terug wilt.');if(wensen.some(w=>w.wanneer==='dag'&&w.dag===v.datum))throw Error(vrij(v)?'Kies een andere datum dan de vrije dag die je aanbiedt.':'Je wilt vrij op die datum. Kies een andere datum om te werken.');
       const r=await api('plaatsen',{p_dienst:{...v,id:W.id,wensen,openbaar:true,opmerking:$('f_opm').value.trim()}});await laad();eigen(r.id);zeg('Je dienst staat erin.')}
     if(f.id==='geefform'){const d=leesDienst();if(!paarKan(doel,d))throw Error(vrij(doel)&&vrij(d)?'Jullie zijn dan allebei vrij. Kies een andere dag.':'Een vrije dag ruil je met een dienst op dezelfde dag.');const r=await api('plaatsen',{p_dienst:{...d,wensen:[],opmerking:'',openbaar:false}});await stuur(r.id)}
