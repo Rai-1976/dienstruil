@@ -215,7 +215,7 @@ const tijd=d=>d.van+' – '+d.tot;
 const tegel=d=>`<span class="tegel s-${h(d.soort)} ${d.code.length>3?'lang':''}">${h(d.code)}</span>`;
 const extra=d=>[d.nummer&&'dienst '+d.nummer,d.stalling].filter(Boolean).join(', ');
 const regel=(d,onder='')=>`${tegel(d)}<span><b>${h(kort(d.datum))}, ${h(tijd(d))}</b><br><span class="klein zacht">${onder}${extra(d)?(onder?' · ':'')+h(extra(d)):''}</span></span>`;
-const dNaam=k=>k==='*'?'Elke dienst':SOORT[k]||k;
+const dNaam=k=>({'*':'Elke dienst',vroeg:'Elke V',laat:'Elke L',gebroken:'Elke G',dag:'D',tussen:'T'})[k]||k;
 const wensTekst=w=>w.wat==='geen'?'Vrij, zonder iets terug te werken':w.wat==='dienst'?dNaam(w.dienst)+', zelfde dag':'Vrij, en dan werken '+({week:'op een andere dag die week',alles:'op een andere dag'}[w.wanneer]||'op '+kort(w.dag))+(w.dienst==='*'?'':': '+dNaam(w.dienst));
 const wensKort=a=>a.wensen.length?wensTekst(a.wensen[0])+(a.wensen.length>1?` (+${a.wensen.length-1})`:''):'';
 const wensLijst=(a,max=9)=>`<ol class="wensen">${a.wensen.slice(0,max).map(w=>`<li>${h(wensTekst(w))}</li>`).join('')}</ol>${a.wensen.length>max?`<p class="klein zacht">en nog ${a.wensen.length-max}</p>`:''}`;
@@ -314,6 +314,8 @@ const leesStal=id=>{const v=$(id).value==='anders'?$(id+'_a').value.trim():$(id)
 const opties=(o,k)=>Object.entries(o).map(([v,t])=>`<option value="${v}" ${v===k?'selected':''}>${t}</option>`).join('');
 const codeOpties=k=>opties(Object.fromEntries(Object.entries(CODES).map(([c,x])=>[c,`${c} (${x[1]} – ${x[2]})`])),k);
 const ELKE={vroeg:'Elke vroege dienst',dag:'Elke dagdienst',tussen:'Elke tussendienst',gebroken:'Elke gebroken dienst',laat:'Elke late dienst'};
+const LETTER={vroeg:'V (maakt niet uit welke)',laat:'L (maakt niet uit welke)',gebroken:'G (maakt niet uit welke)'};
+const precies=k=>({dag:'D',tussen:'T'})[k]||k;
 const dienstVelden=(d,titel)=>{const los=d.code&&!CODES[d.code];return`<label for="f_dienst">${titel}<select id="f_dienst" required><option value="">Kies je dienst</option>${codeOpties(d.code)}<option value="anders" ${los?'selected':''}>Staat er niet bij</option></select></label>
   <div id="anders" class="vak" ${los?'':'hidden'}><div class="rij"><label for="f_code">Naam<input id="f_code" maxlength="12" value="${los?h(d.code):''}"></label><label for="f_soort">Soort<select id="f_soort">${opties(SOORT,d.soort)}</select></label></div>
   <div class="rij"><label for="f_van">Begin<input id="f_van" type="time" value="${h(d.van)}"></label><label for="f_tot">Einde<input id="f_tot" type="time" value="${h(d.tot)}"></label></div></div>`};
@@ -323,17 +325,17 @@ let W=null; /* de keuzemenu's: k is leeg, vrij, * of een (soort) dienst */
 const leeg=()=>({k:'',wanneer:'week',dag:'',dienst:'*'});
 function formulier(a){
   const d=a||{datum:'',code:'',soort:'vroeg',van:'',tot:'',nummer:'',stalling:'',opmerking:''};
-  W={id:a?.id||'',w:(a?.wensen||[]).map(w=>w.wat==='dienst'?{...leeg(),k:w.dienst}:{k:'vrij',wanneer:w.wat==='geen'?'geen':w.wanneer,dag:w.dag,dienst:w.dienst})};
+  W={id:a?.id||'',w:(a?.wensen||[]).map(w=>w.wat==='dienst'?{...leeg(),k:precies(w.dienst)}:{k:'vrij',wanneer:w.wat==='geen'?'geen':w.wanneer,dag:w.dag,dienst:precies(w.dienst)})};
   while(W.w.length<3)W.w.push(leeg());
   blad(a?'Dienst wijzigen':'Dienst aanbieden',`<form id="dienstform">${datumVeld(d,'Op welke dag?')}${dienstVelden(d,'Welke dienst wil je kwijt?')}
    <div class="vak"><h3>Wat wil je ervoor terug?</h3><div id="wensen" class="vak"></div></div>
    ${extraVelden(d,d.opmerking)}
    ${a?'<p class="klein zacht">Lopende voorstellen op deze dienst vervallen als je hem wijzigt.</p>':''}<p class="fout" role="alert"></p><button class="knop p">${a?'Opslaan':'Aanbieden'}</button></form>`);wens()}
 function wens(){
-  $('wensen').innerHTML=W.w.map((w,i)=>`<div class="wrij"><label for="w_k_${i}"><span>${nr(i)}${i?' <span class="zacht" style="font-weight:400">(hoeft niet)</span>':''}</span><select id="w_k_${i}" data-w="k" data-i="${i}"><option value="">Kies een dienst of vrij</option><option value="vrij" ${w.k==='vrij'?'selected':''}>Vrij op deze dag</option><optgroup label="Dienst op deze dag">${codeOpties(w.k)}</optgroup><optgroup label="Maakt minder uit">${opties(ELKE,w.k)}<option value="*" ${w.k==='*'?'selected':''}>Elke dienst is goed</option></optgroup></select></label>
+  $('wensen').innerHTML=W.w.map((w,i)=>`<div class="wrij"><label for="w_k_${i}"><span>${nr(i)}${i?' <span class="zacht" style="font-weight:400">(hoeft niet)</span>':''}</span><select id="w_k_${i}" data-w="k" data-i="${i}"><option value="">Kies een dienst of vrij</option><option value="vrij" ${w.k==='vrij'?'selected':''}>Vrij op deze dag</option><option value="*" ${w.k==='*'?'selected':''}>Elke dienst is goed</option><optgroup label="Soort dienst">${opties(LETTER,w.k)}</optgroup><optgroup label="Precieze dienst">${codeOpties(w.k)}</optgroup></select></label>
    ${w.k==='vrij'?`<label for="w_wanneer_${i}">Wanneer wil je dan werken?<select id="w_wanneer_${i}" data-w="wanneer" data-i="${i}">${opties({week:'Andere dag in die week',dag:'Op een datum die ik kies',alles:'Dag maakt niet uit',geen:'Niet, ik geef de dienst weg'},w.wanneer)}</select></label>
    ${w.wanneer==='dag'?`<label for="w_dag_${i}">Op welke datum?<input id="w_dag_${i}" data-w="dag" data-i="${i}" type="date" min="${vandaag()}" value="${h(w.dag)}" required></label>`:''}
-   ${w.wanneer==='geen'?'':`<label for="w_dienst_${i}">Welke dienst wil je dan?<select id="w_dienst_${i}" data-w="dienst" data-i="${i}"><option value="*">Elke dienst is goed</option>${codeOpties(w.dienst)}${opties(ELKE,w.dienst)}</select></label>`}`:''}</div>`).join('')}
+   ${w.wanneer==='geen'?'':`<label for="w_dienst_${i}">Welke dienst wil je dan?<select id="w_dienst_${i}" data-w="dienst" data-i="${i}"><option value="*">Elke dienst is goed</option><optgroup label="Soort dienst">${opties(LETTER,w.dienst)}</optgroup><optgroup label="Precieze dienst">${codeOpties(w.dienst)}</optgroup></select></label>`}`:''}</div>`).join('')}
 const leesWensen=()=>W.w.filter(w=>w.k).map(w=>w.k!=='vrij'?{wat:'dienst',wanneer:'zelfde',dag:'',dienst:w.k}:w.wanneer==='geen'?{wat:'geen',wanneer:'zelfde',dag:'',dienst:'*'}:{wat:'vrij',wanneer:w.wanneer,dag:w.wanneer==='dag'?w.dag:'',dienst:w.dienst});
 function leesDienst(){
   const k=$('f_dienst').value,c=CODES[k]?k:'',code=c||$('f_code').value.trim();if(!k)throw Error('Kies welke dienst het is.');if(!code)throw Error('Geef de dienst een naam.');
