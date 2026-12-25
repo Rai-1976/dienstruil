@@ -221,7 +221,7 @@ const wensKort=a=>a.wensen.length?wensTekst(a.wensen[0])+(a.wensen.length>1?` (+
 const wensLijst=(a,max=9)=>`<ol class="wensen">${a.wensen.slice(0,max).map(w=>`<li>${h(wensTekst(w))}</li>`).join('')}</ol>${a.wensen.length>max?`<p class="klein zacht">en nog ${a.wensen.length-max}</p>`:''}`;
 const wa=(tel,t)=>`https://wa.me/${tel?encodeURIComponent(tel):''}?text=${encodeURIComponent(t)}`;
 const appKnop=(tel,naam,t,p)=>tel?`<a class="knop ${p?'p':''}" target="_blank" rel="noopener" href="${h(wa(tel,t))}">App ${h(naam)}</a>`:'';
-const url=()=>DEMO?'':location.origin+location.pathname;
+const url=()=>DEMO?'':location.origin+location.pathname+(S.code?'#groep-'+S.code:'');
 const inTekst=d=>`${d.code} op ${lang(d.datum)}, ${tijd(d)}${extra(d)?' ('+extra(d)+')':''}`;
 const rust=d=>`Bij 11 uur rust: de dag ervoor uiterlijk om ${klok(min(d.van)-660)} klaar, daarna niet eerder beginnen dan ${klok(eind(d)+660)}.`;
 function tekening(s){
@@ -250,7 +250,7 @@ function inlogScherm(){const nieuw=!S.inlog;return`<form id="inlogform" class="v
   ${nieuw?'<label for="naam">Naam<input id="naam" autocomplete="name" maxlength="40" required></label>':''}
   <label for="mail">Mailadres<input id="mail" type="email" autocomplete="email" autocapitalize="off" required></label>${nieuw?'<p class="klein zacht" style="margin-top:-6px">Hierop krijg je bericht bij een match, een voorstel of een antwoord.</p><label for="mobiel">Mobiel nummer (hoeft niet)<input id="mobiel" type="tel" autocomplete="tel"></label>'+stalVeld('stal'):''}
   <label for="pin">Pincode (4 tot 8 cijfers)<input id="pin" type="password" inputmode="numeric" autocomplete="${nieuw?'new-password':'current-password'}" required></label>
-  ${nieuw?`<label for="groep">Groepscode uit de groepsapp<input id="groep" value="${h(uitnodiging()||(DEMO?'VOORBEELD':''))}" autocapitalize="off" required></label><p class="klein zacht">Collega's zien je naam en je diensten. Je mailadres ziet niemand. Je nummer ziet alleen iemand met wie je een ruilvoorstel hebt lopen.</p>`:''}
+  ${nieuw?`<p class="klein zacht">Collega's zien je naam en je diensten. Je mailadres ziet niemand. Je nummer ziet alleen iemand met wie je een ruilvoorstel hebt lopen.</p>`:''}
   <p class="fout" role="alert"></p><button class="knop p">${nieuw?'Aanmelden':'Inloggen'}</button>
   <button type="button" class="link" data-a="wissel">${nieuw?'Ik heb al een account':'Ik ben nieuw'}</button></form>`}
 
@@ -366,10 +366,10 @@ function match(e){const a=S.aanbod.find(x=>x.id===e.id),m=S.aanbod.find(x=>x.id=
 function bekijk(id){const a=S.aanbod.find(x=>x.id===id);if(!a)return;const al=gevraagdDoorMij().has(id);
   blad(lang(a.datum),`<div class="vak"><div class="regel">${regel(a,h(a.naam))}</div><h3>${h(a.naam)} wil hiervoor terug</h3>${wensLijst(a)}${a.opmerking?`<p class="zacht">“${h(a.opmerking)}”</p>`:''}${al?'<p><b>Je voorstel is verstuurd.</b></p>':`<button class="knop p" data-a="wil" data-id="${h(id)}">Ruilen</button>`}${S.ik.beheerder?`<button class="link klein" data-a="weg" data-id="${h(id)}">Als beheerder verwijderen</button>`:''}</div>`)}
 async function overzicht(){
-  const r=await api('beheer'),c=r.groepscode,l=S.aanbod,max=25;let d='',t='*Diensten te ruil*\n';
+  const l=S.aanbod,max=25;let d='',t='*Diensten te ruil*\n';
   for(const a of l.slice(0,max)){if(a.datum!==d)t+=`\n*${kort(d=a.datum)}*\n`;t+=`${a.code} ${tijd(a)} (${a.naam}${a.stalling?', '+a.stalling:''})\nWil: ${wensKort(a)}\n`}
   if(!l.length)t+='\nEr staan nu geen diensten open.\n';if(l.length>max)t+=`\nEn nog ${l.length-max} diensten in de app.\n`;
-  t+=`\nBekijken, ruilen of zelf aanbieden:\n${DEMO?'[link naar de website]':url()+(/^[\w-]+$/.test(c)?'#groep-'+c:'')}\nEerste keer? De groepscode is ${c}`;
+  t+=`\nBekijken, ruilen of zelf aanbieden:\n${DEMO?'[link naar de website]':url()+''}`;
   pdf=null;
   blad('Overzicht voor de groepsapp',`<div class="vak"><p>${l.length===1?'1 aangeboden dienst':l.length+' aangeboden diensten'}</p><button class="knop p" id="pdfknop" data-a="pdfdeel" disabled>PDF maken…</button><h3>Of als bericht</h3><textarea id="ovtekst" rows="12" aria-label="Tekst van het overzicht">${h(t)}</textarea><button class="knop" data-a="ovdeel">Deel bericht in WhatsApp</button><button class="knop" data-a="ovkopie">Kopieer de tekst</button></div>`);
   /* De PDF staat klaar voordat je tikt: een iPhone deelt alleen direct na een tik. */
@@ -381,7 +381,7 @@ async function maakPdf(l){
   const d=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),nu=new Date(),kleur={vroeg:[251,220,174],dag:[207,238,251],tussen:[251,233,176],gebroken:[247,200,180],laat:[222,190,205],nacht:[200,206,235]};
   d.setFont('helvetica','bold').setFontSize(22).setTextColor(23,26,29).text('Aangeboden diensten',14,20);
   d.setFont('helvetica','normal').setFontSize(11).setTextColor(90).text(`Stand van ${nu.toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}, ${p2(nu.getHours())}:${p2(nu.getMinutes())}. ${l.length===1?'1 dienst':l.length+' diensten'}.`,14,27);
-  const link=url();if(link)d.setTextColor(217,56,30).textWithLink('Ruilen? Open '+link.replace('https://',''),14,33,{url:link});
+  const link=url();if(link)d.setTextColor(217,56,30).textWithLink('Ruilen? Tik hier om Dienstruil te openen',14,33,{url:link});
   d.autoTable({startY:38,margin:{left:14,right:14,bottom:16},head:[['Dag','Dienst','Tijd','Collega','Stalling','Wil ervoor terug']],
     body:l.length?l.map(a=>{return[kort(a.datum),{content:a.code,styles:{fillColor:kleur[a.soort],fontStyle:'bold',halign:'center'}},tijd(a).replace(/ /g,''),a.naam,a.stalling,a.wensen.map((w,i)=>(a.wensen.length>1?(i+1)+'. ':'')+wensTekst(w)).join('\n')+(a.opmerking?'\n"'+a.opmerking+'"':'')]}):[[{content:'Er staan nu geen diensten open.',colSpan:6}]],
     theme:'plain',styles:{font:'helvetica',fontSize:10,cellPadding:2.2,textColor:[23,26,29],valign:'top',lineColor:[217,213,207],lineWidth:{top:.2}},headStyles:{fillColor:[23,26,29],textColor:255,lineWidth:0},
@@ -397,7 +397,7 @@ const STAPPEN=['Tik op *Aanbieden*. Kies de dag en de dienst die je kwijt wilt.'
 function uitleg(){blad('Zo werkt het',`<div class="vak"><ol class="wensen" style="gap:14px">${STAPPEN.map(t=>`<li><span style="font-weight:400">${h(t).replace(/&#42;(.+?)&#42;|\*(.+?)\*/g,'<b>$1$2</b>')}</span></li>`).join('')}</ol><button class="knop p" data-a="dicht">Begrepen</button></div>`)}
 async function profiel(){
   let b='';
-  if(S.ik.beheerder){const r=await api('beheer');b=`<h2 class="kop">Beheer</h2><div class="vak"><label for="b_code">Groepscode<input id="b_code" value="${h(r.groepscode)}"></label><button class="knop" data-a="codeop">Groepscode opslaan</button><button class="knop p" data-a="nodig">Kopieer uitleg en link voor de groepsapp</button>
+  if(S.ik.beheerder){const r=await api('beheer');b=`<h2 class="kop">Beheer</h2><div class="vak"><button class="knop p" data-a="nodig">Kopieer uitleg en link voor de groepsapp</button><button class="link klein" data-a="nieuwelink">Oude link ongeldig maken</button>
    <details><summary style="min-height:44px;padding-top:10px;font-weight:700">Mailen instellen (${r.mailAan?'staat aan':'staat nog uit'})</summary><form id="mailform"><label for="m_van">Afzender<input id="m_van" type="email" value="${h(r.afzender)}" required></label><label for="m_sleutel">API-sleutel van Brevo<input id="m_sleutel" type="password" autocomplete="off" ${r.mailAan?'placeholder="Leeg laten is zo houden"':'required'}></label><p class="fout" role="alert"></p><button class="knop p">Opslaan en testmail sturen</button></form></details>
    <h3>${r.leden.length} collega's</h3><div class="lijst">${r.leden.map(l=>l.id===S.ik.id?'':`<div class="rij" style="align-items:center"><b style="flex:2">${h(l.naam)}</b><button class="keus" data-a="pin" data-id="${h(l.id)}" data-n="${h(l.naam)}">Pincode</button><button class="keus" data-a="lidweg" data-id="${h(l.id)}" data-n="${h(l.naam)}">Weg</button></div>`).join('')}</div></div>`}
   blad('Profiel',`<form id="profielform"><label for="p_naam">Naam<input id="p_naam" maxlength="40" value="${h(S.ik.naam)}" required></label><label for="p_mail">Mailadres<input id="p_mail" type="email" value="${h(S.ik.email)}" required></label><label for="p_tel">Mobiel nummer (hoeft niet)<input id="p_tel" type="tel" value="${h(S.ik.telefoon)}"></label>${stalVeld('p_stal',S.ik.stalling)}<label for="p_mailen" style="display:flex;align-items:center;gap:12px;min-height:44px"><input id="p_mailen" type="checkbox" style="width:24px;min-height:24px" ${S.ik.mailen?'checked':''}>Mail mij bij een match of voorstel</label><p class="fout" role="alert"></p><button class="knop p">Opslaan</button></form><div class="vak" style="margin-top:12px"><button class="knop" data-a="uit">Uitloggen</button>${S.ik.beheerder?'':'<button class="link klein" data-a="accweg">Mijn account en diensten verwijderen</button>'}</div>${b}`)}
@@ -423,8 +423,9 @@ const A={
   async uit(){await api('uitloggen');token=null;bewaar.set('token',null);S.ik=null;S.inlog=true;vorig='';dicht();teken()},
   accweg:()=>vraag('Account verwijderen?','Je naam, nummer, diensten en voorstellen worden gewist. Dit kun je niet terugdraaien.','Verwijderen','accwegja'),
   async accwegja(){await api('account_weg');token=null;bewaar.set('token',null);S.ik=null;vorig='';dicht();teken()},
-  async codeop(){await api('beheer_code',{p_code:$('b_code').value});zeg('Groepscode opgeslagen')},
-  nodig(){const c=$('b_code').value.trim();return kopieer(`*Dienstruil: zo werkt het*\n\n${STAPPEN.map((t,i)=>(i+1)+'. '+t).join('\n')}\n\nEerste keer? Open de link en vul je naam, mailadres, stalling en een pincode in. Je hoeft niets te installeren.\n\n${DEMO?'[link naar de website]':url()+(/^[\w-]+$/.test(c)?'#groep-'+c:'')}\nGroepscode: ${c}`,'Gekopieerd. Plak hem in de groepsapp.')},
+  nieuwelink:()=>vraag('Nieuwe link maken?','Met de oude link kan niemand zich meer aanmelden. Wie al een account heeft, merkt er niets van. Deel daarna de nieuwe link.','Nieuwe link','nieuwelinkja'),
+  async nieuwelinkja(){await api('beheer_code',{p_code:[...crypto.getRandomValues(new Uint8Array(5))].map(x=>x.toString(16).padStart(2,'0')).join('')});await laad();await profiel();zeg('De nieuwe link is klaar')},
+  nodig(){return kopieer(`*Dienstruil: zo werkt het*\n\n${STAPPEN.map((t,i)=>(i+1)+'. '+t).join('\n')}\n\nEerste keer? Open de link en vul je naam, mailadres, stalling en een pincode in. Je hoeft niets te installeren.\n\n${DEMO?'[link naar de website]':url()+''}`,'Gekopieerd. Plak hem in de groepsapp.')},
   pin:e=>blad('Nieuwe pincode',`<form id="pinform" data-id="${h(e.id)}"><label for="n_pin">Tijdelijke pincode voor ${h(e.n)}<input id="n_pin" inputmode="numeric" autocomplete="off" required></label><p class="fout" role="alert"></p><button class="knop p">Opslaan</button></form>`),
   lidweg:e=>vraag(h(e.n)+' verwijderen?','Het account en alle diensten van deze collega worden gewist. Dit kun je niet terugdraaien.','Verwijderen','lidwegja',`data-id="${h(e.id)}"`),
   async lidwegja(e){await api('beheer_lid_weg',{p_lid:e.id});await laad();await profiel()}
@@ -442,7 +443,7 @@ document.addEventListener('change',e=>{const k=e.target.dataset?.w;if(k){W.w[+e.
 document.addEventListener('submit',async ev=>{
   ev.preventDefault();const f=ev.target,k=f.querySelector('.knop.p'),fout=f.querySelector('.fout');k.disabled=true;fout.textContent='';
   try{
-    if(f.id==='inlogform'){const r=S.inlog?await api('inloggen',{p_email:$('mail').value,p_pin:$('pin').value}):await api('aanmelden',{p_naam:$('naam').value,p_email:$('mail').value,p_telefoon:$('mobiel').value,p_stalling:leesStal('stal'),p_pin:$('pin').value,p_groepscode:$('groep').value});
+    if(f.id==='inlogform'){const r=S.inlog?await api('inloggen',{p_email:$('mail').value,p_pin:$('pin').value}):await api('aanmelden',{p_naam:$('naam').value,p_email:$('mail').value,p_telefoon:$('mobiel').value,p_stalling:leesStal('stal'),p_pin:$('pin').value,p_groepscode:uitnodiging()||bewaar.get('code')||''});
       token=r.token;if(!DEMO)bewaar.set('token',token);vorig='';if(uitnodiging())S.tab='alle';if(location.hash)history.replaceState(null,'',location.pathname);await laad()}
     if(f.id==='dienstform'){const v=leesDienst(),wensen=leesWensen();if(!wensen.length)throw Error('Kies bij 1e keus wat je terug wilt.');if(wensen.some(w=>w.wanneer==='dag'&&w.dag===v.datum))throw Error('Je wilt vrij op die datum. Kies een andere datum om te werken.');
       const r=await api('plaatsen',{p_dienst:{...v,id:W.id,wensen,openbaar:true,opmerking:$('f_opm').value.trim()}});await laad();eigen(r.id);zeg('Je dienst staat erin.')}
@@ -452,6 +453,7 @@ document.addEventListener('submit',async ev=>{
     if(f.id==='pinform'){await api('beheer_pin',{p_lid:f.dataset.id,p_pin:$('n_pin').value});dicht();zeg('Pincode opgeslagen')}
   }catch(e){fout.textContent=e.message}finally{k.disabled=false}
 });
+if(uitnodiging())bewaar.set('code',uitnodiging());
 if(uitnodiging()&&(DEMO||token)){S.tab='alle';try{history.replaceState(null,'',location.pathname)}catch{}}
 const ververs=()=>{if(!document.hidden&&S.ik&&!sleep)laad().catch(()=>{})};
 if(!DEMO){setInterval(ververs,30000);document.addEventListener('visibilitychange',ververs)}
