@@ -273,7 +273,7 @@ function alle(){
   for(const a of l){if(a.datum!==d){uit+=(d?'</div>':'')+`<h2 class="dag">${h(lang(d=a.datum))}</h2><div class="lijst">`}
     uit+=`<button class="regel" data-a="bekijk" data-id="${h(a.id)}">${tegel(a)}<span><b>${h(tijd(a))}</b> <span class="zacht">${h(a.naam)}${a.stalling?', '+h(a.stalling):''}</span><br><span class="klein">${g.has(a.id)?'Voorstel verstuurd':'1. '+h(wensKort(a))}</span></span></button>`}
   if(d)uit+='</div>';
-  return`${S.ik.beheerder?'<button class="knop p" data-a="overzicht">Overzicht voor de groepsapp</button>':''}<div class="rij" style="margin-top:10px"><select id="soortfilter" style="flex:1 1 0" aria-label="Soort dienst"><option value="">Alle diensten</option>${opties(ELKE,S.f[0])}</select><input id="dagfilter" title="Kies een dag" type="date" aria-label="Kies een dag" value="${h(S.dag)}" style="flex:1 1 0"></div><div class="filter"><button class="keus" data-a="passend" aria-pressed="${S.alleenPassend}">Past bij mijn diensten</button><button class="keus" data-a="mijnstal" aria-pressed="${!!S.mijnStal}">Mijn stalling</button>${S.dag?'<button class="keus" data-a="dagweg">Alle dagen</button>':''}</div>
+  return`${S.ik.beheerder?'<button class="knop p" data-a="overzicht">Overzicht delen (PDF)</button>':''}<div class="rij" style="margin-top:10px"><select id="soortfilter" style="flex:1 1 0" aria-label="Soort dienst"><option value="">Alle diensten</option>${opties(ELKE,S.f[0])}</select><input id="dagfilter" title="Kies een dag" type="date" aria-label="Kies een dag" value="${h(S.dag)}" style="flex:1 1 0"></div><div class="filter"><button class="keus" data-a="passend" aria-pressed="${S.alleenPassend}">Past bij mijn diensten</button><button class="keus" data-a="mijnstal" aria-pressed="${!!S.mijnStal}">Mijn stalling</button>${S.dag?'<button class="keus" data-a="dagweg">Alle dagen</button>':''}</div>
    ${uit||'<div class="leeg"><h2>Geen diensten gevonden</h2><p class="zacht">Zet een filter uit, of bied zelf een dienst aan.</p></div>'}`}
 const STAP={akkoord:'Jullie zijn het eens. Regel de ruil nu samen met de planning.',ingediend:'Ingediend. Wacht op akkoord van de planning.',goedgekeurd:'Geregeld met de planning.',afgekeurd:'Ging niet door. De diensten staan weer open.',nee:'Niet doorgegaan.'};
 function ruilKaart(v){
@@ -370,7 +370,29 @@ async function overzicht(){
   for(const a of l.slice(0,max)){if(a.datum!==d)t+=`\n*${kort(d=a.datum)}*\n`;t+=`${a.code} ${tijd(a)} (${a.naam}${a.stalling?', '+a.stalling:''})\nWil: ${wensKort(a)}\n`}
   if(!l.length)t+='\nEr staan nu geen diensten open.\n';if(l.length>max)t+=`\nEn nog ${l.length-max} diensten in de app.\n`;
   t+=`\nBekijken, ruilen of zelf aanbieden:\n${DEMO?'[link naar de website]':url()+(/^[\w-]+$/.test(c)?'#groep-'+c:'')}\nEerste keer? De groepscode is ${c}`;
-  blad('Overzicht voor de groepsapp',`<div class="vak"><textarea id="ovtekst" rows="12" aria-label="Tekst van het overzicht">${h(t)}</textarea><button class="knop p" data-a="ovdeel">Deel in WhatsApp</button><button class="knop" data-a="ovkopie">Kopieer de tekst</button></div>`)}
+  pdf=null;
+  blad('Overzicht voor de groepsapp',`<div class="vak"><p>${l.length===1?'1 aangeboden dienst':l.length+' aangeboden diensten'}</p><button class="knop p" id="pdfknop" data-a="pdfdeel" disabled>PDF maken…</button><h3>Of als bericht</h3><textarea id="ovtekst" rows="12" aria-label="Tekst van het overzicht">${h(t)}</textarea><button class="knop" data-a="ovdeel">Deel bericht in WhatsApp</button><button class="knop" data-a="ovkopie">Kopieer de tekst</button></div>`);
+  /* De PDF staat klaar voordat je tikt: een iPhone deelt alleen direct na een tik. */
+  try{pdf=await maakPdf(l);const k=$('pdfknop');if(k){k.disabled=false;k.textContent='Deel als PDF'}}catch{const k=$('pdfknop');if(k)k.textContent='PDF maken lukt nu niet'}}
+let pdf=null;
+const script=u=>new Promise((ok,nee)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=nee;document.head.append(e)});
+async function maakPdf(l){
+  if(!window.jspdf)await script('pdf/jspdf.js');if(!window.jspdf.jsPDF.API.autoTable)await script('pdf/tabel.js');
+  const d=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),nu=new Date(),kleur={vroeg:[251,220,174],dag:[207,238,251],tussen:[251,233,176],gebroken:[247,200,180],laat:[222,190,205],nacht:[200,206,235]};
+  d.setFont('helvetica','bold').setFontSize(22).setTextColor(23,26,29).text('Aangeboden diensten',14,20);
+  d.setFont('helvetica','normal').setFontSize(11).setTextColor(90).text(`Stand van ${nu.toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}, ${p2(nu.getHours())}:${p2(nu.getMinutes())}. ${l.length===1?'1 dienst':l.length+' diensten'}.`,14,27);
+  const link=url();if(link)d.setTextColor(217,56,30).textWithLink('Ruilen? Open '+link.replace('https://',''),14,33,{url:link});
+  d.autoTable({startY:38,margin:{left:14,right:14,bottom:16},head:[['Dag','Dienst','Tijd','Collega','Stalling','Wil ervoor terug']],
+    body:l.length?l.map(a=>{return[kort(a.datum),{content:a.code,styles:{fillColor:kleur[a.soort],fontStyle:'bold',halign:'center'}},tijd(a).replace(/ /g,''),a.naam,a.stalling,a.wensen.map((w,i)=>(a.wensen.length>1?(i+1)+'. ':'')+wensTekst(w)).join('\n')+(a.opmerking?'\n"'+a.opmerking+'"':'')]}):[[{content:'Er staan nu geen diensten open.',colSpan:6}]],
+    theme:'plain',styles:{font:'helvetica',fontSize:10,cellPadding:2.2,textColor:[23,26,29],valign:'top',lineColor:[217,213,207],lineWidth:{top:.2}},headStyles:{fillColor:[23,26,29],textColor:255,lineWidth:0},
+    columnStyles:{0:{fontStyle:'bold',cellWidth:24},1:{cellWidth:17},2:{cellWidth:25},3:{cellWidth:28},4:{cellWidth:26}},rowPageBreak:'avoid',
+    didDrawPage:()=>d.setFont('helvetica','normal').setFontSize(9).setTextColor(120).text('Pagina '+d.getNumberOfPages(),196,289,{align:'right'})});
+  return new File([d.output('blob')],'Aangeboden diensten '+ymd(nu)+'.pdf',{type:'application/pdf'})}
+async function pdfdeel(){
+  if(!pdf)return;
+  if(navigator.canShare?.({files:[pdf]}))try{await navigator.share({files:[pdf]});return}catch(e){if(e.name==='AbortError')return}
+  if(window.top!==window.self)return zeg('Delen werkt op de echte website.');
+  const a=document.createElement('a');a.href=URL.createObjectURL(pdf);a.download=pdf.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);zeg('De PDF is opgeslagen. Voeg hem toe in WhatsApp.')}
 const STAPPEN=['Tik op *Aanbieden*. Kies de dag en de dienst die je kwijt wilt.','Kies wat je ervoor terug wilt: een andere dienst of vrij. Je kunt drie keuzes op volgorde zetten.','Is er een match, dan krijg je een mail. Je kunt ook zelf zoeken bij *Bekijken* of *Lijst*.','Zie je iets goeds? Tik op *Ruilen*. Je collega zegt ja of nee.','Is het ja, regel de ruil dan samen met de planning. Pas daarna is hij echt.'];
 function uitleg(){blad('Zo werkt het',`<div class="vak"><ol class="wensen" style="gap:14px">${STAPPEN.map(t=>`<li><span style="font-weight:400">${h(t).replace(/&#42;(.+?)&#42;|\*(.+?)\*/g,'<b>$1$2</b>')}</span></li>`).join('')}</ol><button class="knop p" data-a="dicht">Begrepen</button></div>`)}
 async function profiel(){
@@ -389,7 +411,7 @@ const A={
   nieuw:()=>formulier(),over(){slaOver($('kaart').dataset.id)},terug(){over.delete(laatste);laatste=null;bewaar.set('over',[...over]);teken()},opnieuw(){over.clear();bewaar.set('over',[]);teken()},
   wil:e=>wil(e.id),bekijk:e=>bekijk(e.id),eigen:e=>eigen(e.id),wijzig:e=>formulier(S.aanbod.find(a=>a.id===e.id)),
   passend(){S.alleenPassend=!S.alleenPassend;teken()},dagweg(){S.dag='';teken()},
-  mijnstal(){S.mijnStal=!S.mijnStal;teken()},uitleg,match,overzicht,ovkopie:()=>kopieer($('ovtekst').value,'Gekopieerd. Plak hem in de groepsapp.'),ovdeel(){const l=document.createElement('a');l.href=wa('',$('ovtekst').value);l.target='_blank';l.rel='noopener';l.click()},
+  mijnstal(){S.mijnStal=!S.mijnStal;teken()},pdfdeel,uitleg,match,overzicht,ovkopie:()=>kopieer($('ovtekst').value,'Gekopieerd. Plak hem in de groepsapp.'),ovdeel(){const l=document.createElement('a');l.href=wa('',$('ovtekst').value);l.target='_blank';l.rel='noopener';l.click()},
   anderegeven:geefForm,stuur:e=>stuur(e.id),naarmijn(){dicht();S.tab='mijn';teken();scrollTo(0,0)},
   async ja(e){await api('antwoorden',{p_id:e.id,p_ja:true});await laad();zeg('De ruil is rond. Regel hem samen met de planning.')},
   async nee(e){await api('antwoorden',{p_id:e.id,p_ja:false});await laad()},
