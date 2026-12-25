@@ -50,7 +50,7 @@ nav b{position:absolute;top:5px;left:calc(50% + 8px);background:var(--rood);colo
 </div>
 <nav id="nav" hidden><div>
   <button data-tab="swipen"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="13" height="17" rx="2.5"/><path d="M4 6v13a2 2 0 0 0 2 2"/></svg>Bekijken</button>
-  <button data-tab="alle"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Lijst</button>
+  <button data-tab="alle"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Overzicht</button>
   <button data-a="nieuw"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Aanbieden</button>
   <button data-tab="mijn"><svg viewBox="0 0 24 24"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg>Mijn ruil<b id="tel" hidden></b></button>
 </div></nav>
@@ -151,7 +151,7 @@ const bijna=(a,d)=>precieseKeus(a,d)<0&&keus(a,d)>=0;
 const gratis=a=>a.wensen.some(w=>w.wat==='geen');
 /* Beste combinatie van dienst a met een van mijn diensten */
 function beste(a){let b={punten:0};for(const m of mijn()){const hun=keus(a,m),mij=keus(m,a),punten=hun>=0&&mij>=0?(bijna(a,m)||bijna(m,a)?100:200)-hun-mij:mij>=0?20-mij:hun>=0?10-hun:0;if(punten>b.punten)b={punten,m,hun,mij}}return b}
-const score=a=>beste(a).punten;
+const score=a=>a.lid===S.ik.id?0:beste(a).punten;
 const rang=(m,a)=>keus(m,a)+keus(a,m)+(bijna(m,a)||bijna(a,m)?100:0);
 const matches=m=>anderen().filter(a=>keus(a,m)>=0&&keus(m,a)>=0).sort((a,b)=>rang(m,a)-rang(m,b));
 
@@ -273,13 +273,13 @@ function swipen(){
    <div class="rij" style="margin-top:12px;position:sticky;bottom:74px"><button class="knop" data-a="over">Overslaan</button><button class="knop p" data-a="wil" data-id="${h(a.id)}">Ruilen</button></div>
    ${laatste&&over.has(laatste)?'<button class="link klein" data-a="terug">Vorige terughalen</button>':''}</div>`}
 function alle(){
-  let l=S.aanbod.filter(a=>a.lid!==S.ik.id);const g=gevraagdDoorMij();
+  let l=[...S.aanbod];const g=gevraagdDoorMij();
   if(S.f.length)l=l.filter(a=>S.f.includes(a.soort));if(S.dag)l=l.filter(a=>a.datum===S.dag);if(S.mijnStal)l=l.filter(a=>a.stalling===S.ik.stalling);if(S.alleenPassend)l=l.filter(a=>score(a)>0);
   let d='',uit='';
   for(const a of l){if(a.datum!==d){uit+=(d?'</div>':'')+`<h2 class="dag">${h(lang(d=a.datum))}</h2><div class="lijst">`}
-    uit+=`<button class="regel" data-a="bekijk" data-id="${h(a.id)}">${tegel(a)}<span><b>${h(tijd(a))}</b> <span class="zacht">${h(a.naam)}${a.stalling?', '+h(a.stalling):''}</span><br><span class="klein">${g.has(a.id)?'Voorstel verstuurd':'1. '+h(wensKort(a))}</span></span></button>`}
+    const ik=a.lid===S.ik.id;uit+=`<button class="regel" data-a="${ik?'eigen':'wil'}" data-id="${h(a.id)}">${tegel(a)}<span><b>${h(tijd(a))}</b> <span class="zacht">${ik?'Jouw dienst':h(a.naam)}${a.stalling?', '+h(a.stalling):''}</span><br><span class="klein">${g.has(a.id)?'<b style="color:var(--ok)">Voorstel verstuurd</b>':(a.wensen.length>1?'Wil:<br>':'Wil: ')+a.wensen.map((w,i)=>(a.wensen.length>1?(i+1)+'. ':'')+h(wensTekst(w))).join('<br>')}</span></span></button>`}
   if(d)uit+='</div>';
-  return`${S.ik.beheerder?'<button class="knop p" data-a="overzicht">Overzicht delen (PDF)</button>':''}<div class="rij" style="margin-top:10px"><select id="soortfilter" style="flex:1 1 0" aria-label="Soort dienst"><option value="">Alle diensten</option>${opties(ELKE,S.f[0])}</select><input id="dagfilter" title="Kies een dag" type="date" aria-label="Kies een dag" value="${h(S.dag)}" style="flex:1 1 0"></div><div class="filter"><button class="keus" data-a="passend" aria-pressed="${S.alleenPassend}">Past bij mijn diensten</button><button class="keus" data-a="mijnstal" aria-pressed="${!!S.mijnStal}">Mijn stalling</button>${S.dag?'<button class="keus" data-a="dagweg">Alle dagen</button>':''}</div>
+  return`<div class="wkop"><h2 style="flex:1">${S.aanbod.length===1?'1 aangeboden dienst':S.aanbod.length+' aangeboden diensten'}</h2>${S.ik.beheerder?'<button class="keus" data-a="overzicht">Deel als PDF</button>':''}</div><p class="zacht">Tik een dienst aan om te zeggen wat jij ervoor hebt.</p><div class="rij" style="margin-top:10px"><select id="soortfilter" style="flex:1 1 0" aria-label="Soort dienst"><option value="">Alle diensten</option>${opties(ELKE,S.f[0])}</select><input id="dagfilter" title="Kies een dag" type="date" aria-label="Kies een dag" value="${h(S.dag)}" style="flex:1 1 0"></div><div class="filter"><button class="keus" data-a="passend" aria-pressed="${S.alleenPassend}">Past bij mijn diensten</button><button class="keus" data-a="mijnstal" aria-pressed="${!!S.mijnStal}">Mijn stalling</button>${S.dag?'<button class="keus" data-a="dagweg">Alle dagen</button>':''}</div>
    ${uit||'<div class="leeg"><h2>Geen diensten gevonden</h2><p class="zacht">Zet een filter uit, of bied zelf een dienst aan.</p></div>'}`}
 const STAP={akkoord:'Jullie zijn het eens. Regel de ruil nu samen met de planning.',ingediend:'Ingediend. Wacht op akkoord van de planning.',goedgekeurd:'Geregeld met de planning.',afgekeurd:'Ging niet door. De diensten staan weer open.',nee:'Niet doorgegaan.'};
 function ruilKaart(v){
@@ -353,16 +353,14 @@ function leesDienst(){
 let doel=null; /* de dienst die je wilt hebben */
 function wil(id){
   const a=doel=S.aanbod.find(x=>x.id===id);if(!a)return zeg('Deze dienst is net weg.');
-  const kop=`<div class="regel">${regel(a,h(a.naam)+' biedt')}</div><p class="klein zacht">${h(rust(a))}</p>`;
-  const over=gratis(a)?`<button class="knop p" data-a="stuur" data-id="">Overnemen zonder iets terug te geven</button><p class="klein zacht">Je werkt dan een dienst extra.</p>`:'';
-  if(over&&a.wensen.length===1)return blad('Dienst overnemen',`<div class="vak">${kop}${over}</div>`);
+  const al=gevraagdDoorMij().has(id),over=gratis(a)?`<button class="knop p" data-a="stuur" data-id="">Overnemen zonder iets terug te geven</button><p class="klein zacht">Je werkt dan een dienst extra.</p>`:'';
   const orde=x=>{const k=keus(a,x);return k<0?99:k+(bijna(a,x)?20:0)};
-  const l=mijn().sort((x,y)=>orde(x)-orde(y)||x.datum.localeCompare(y.datum));
-  blad('Welke dienst geef jij?',`<div class="vak">${kop}<h3>${h(a.naam)} wil hiervoor terug</h3>${wensLijst(a)}
-   <div class="lijst">${l.map(m=>`<button class="regel" data-a="stuur" data-id="${h(m.id)}">${regel(m,keus(a,m)>=0?`<b style="color:var(--ok)">${bijna(a,m)?'Lijkt op de ':''}${nr(keus(a,m))} van ${h(a.naam)}</b>`:'Anders dan gevraagd, vragen mag')}</button>`).join('')}</div>
-   <button class="knop ${over||l.some(m=>keus(a,m)>=0)?'':'p'}" data-a="anderegeven">Een andere dienst geven</button>${over}</div>`)}
-function geefForm(){const a=doel;blad('Jouw dienst',`<form id="geefform">${datumVeld({datum:a.wensen[0]?.wanneer==='dag'?a.wensen[0].dag:a.wensen[0]?.wat==='vrij'?'':a.datum},'Op welke dag?')}${dienstVelden({code:'',soort:'vroeg',van:'',tot:''},'Welke dienst geef jij?')}${extraVelden({nummer:'',stalling:''})}
-  <p class="klein zacht">Deze dienst komt niet in de lijst. Alleen ${h(a.naam)} ziet hem.</p><p class="fout" role="alert"></p><button class="knop p">Stuur voorstel</button></form>`)}
+  const l=mijn().sort((x,y)=>orde(x)-orde(y)||x.datum.localeCompare(y.datum)),w=a.wensen[0];
+  blad(lang(a.datum),`<div class="vak"><div class="regel">${regel(a,h(a.naam)+' biedt')}</div><p class="klein zacht">${h(rust(a))}</p><h3>${h(a.naam)} wil hiervoor terug</h3>${wensLijst(a)}${a.opmerking?`<p class="zacht">“${h(a.opmerking)}”</p>`:''}
+   ${al?'<p><b>Je hebt hier al een voorstel voor gedaan.</b> Je kunt nog een andere dienst voorstellen.</p>':''}${over}
+   ${a.wensen.length===1&&over?'':`${l.length?`<h3>Ruilen met een dienst die je al aanbiedt</h3><div class="lijst">${l.map(m=>`<button class="regel" data-a="stuur" data-id="${h(m.id)}">${regel(m,keus(a,m)>=0?`<b style="color:var(--ok)">${bijna(a,m)?'Lijkt op de ':''}${nr(keus(a,m))} van ${h(a.naam)}</b>`:'Anders dan gevraagd, vragen mag')}</button>`).join('')}</div>`:''}
+   <form id="geefform" class="wrij" style="gap:14px"><h3>${l.length?'Of ik heb een andere dienst':'Ik heb hier een dienst voor'}</h3>${datumVeld({datum:w?.wanneer==='dag'?w.dag:w?.wat==='vrij'?'':a.datum},'Op welke dag?')}${dienstVelden({code:'',soort:'vroeg',van:'',tot:''},'Welke dienst heb jij?')}<p class="fout" role="alert"></p><button class="knop p">Stel deze ruil voor</button></form>`}
+   ${S.ik.beheerder?`<button class="link klein" data-a="weg" data-id="${h(id)}">Als beheerder verwijderen</button>`:''}</div>`)}
 async function stuur(geboden){
   const a=doel,r=await api('voorstellen',{p_gevraagd:a.id,p_geboden:geboden||null});await laad();
   const v=S.voorstellen.find(x=>x.id===r.id);
@@ -373,8 +371,6 @@ function eigen(id){const a=S.aanbod.find(x=>x.id===id);if(!a)return;
   blad('Jouw dienst',`<div class="vak"><div class="regel">${regel(a)}</div>${mt.length?`<h3>${mt.length===1?'Er is een match':'Er zijn '+mt.length+' matches'}</h3><div class="lijst">${mt.map(x=>matchKnop(a,x)).join('')}</div>`:'<p>Nog geen match. Zodra iemand iets plaatst dat past, '+(S.mail?'krijg je een mail en ':'')+'zie je het bij Mijn ruil.</p>'}<h3>Jouw wensen</h3>${wensLijst(a)}<a class="knop p" target="_blank" rel="noopener" href="${h(wa('',t))}">Deel in WhatsApp</a><div class="rij"><button class="knop" data-a="weg" data-id="${h(id)}">Verwijderen</button><button class="knop" data-a="wijzig" data-id="${h(id)}">Wijzigen</button></div></div>`)}
 function match(e){const a=S.aanbod.find(x=>x.id===e.id),m=S.aanbod.find(x=>x.id===e.m);if(!a||!m)return zeg('Deze dienst is net weg.');doel=a;
   blad('Match met '+a.naam,`<div class="vak"><div class="regel">${regel(a,'Jij krijgt')}</div><div class="regel">${regel(m,'Jij geeft')}</div>${a.datum!==m.datum?`<p><b>Jij bent vrij op ${h(lang(m.datum))}</b> en werkt op ${h(lang(a.datum))}.</p>`:''}<p class="klein zacht">${h(rust(a))}</p><button class="knop p" data-a="stuur" data-id="${h(m.id)}">Stel deze ruil voor</button></div>`)}
-function bekijk(id){const a=S.aanbod.find(x=>x.id===id);if(!a)return;const al=gevraagdDoorMij().has(id);
-  blad(lang(a.datum),`<div class="vak"><div class="regel">${regel(a,h(a.naam))}</div><h3>${h(a.naam)} wil hiervoor terug</h3>${wensLijst(a)}${a.opmerking?`<p class="zacht">“${h(a.opmerking)}”</p>`:''}${al?'<p><b>Je voorstel is verstuurd.</b></p>':`<button class="knop p" data-a="wil" data-id="${h(id)}">Ruilen</button>`}${S.ik.beheerder?`<button class="link klein" data-a="weg" data-id="${h(id)}">Als beheerder verwijderen</button>`:''}</div>`)}
 async function overzicht(){
   const l=S.aanbod,max=25;let d='',t='*Diensten te ruil*\n';
   for(const a of l.slice(0,max)){if(a.datum!==d)t+=`\n*${kort(d=a.datum)}*\n`;t+=`${a.code} ${tijd(a)} (${a.naam}${a.stalling?', '+a.stalling:''})\nWil: ${wensKort(a)}\n`}
@@ -403,7 +399,7 @@ async function pdfdeel(){
   if(navigator.canShare?.({files:[pdf]}))try{await navigator.share({files:[pdf]});return}catch(e){if(e.name==='AbortError')return}
   if(window.top!==window.self)return zeg('Delen werkt op de echte website.');
   const a=document.createElement('a');a.href=URL.createObjectURL(pdf);a.download=pdf.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);zeg('De PDF is opgeslagen. Voeg hem toe in WhatsApp.')}
-const STAPPEN=['Tik op *Aanbieden*. Kies de dag en de dienst die je kwijt wilt.','Kies wat je ervoor terug wilt: een andere dienst of vrij. Je kunt drie keuzes op volgorde zetten.','MATCH Een V1 telt ook mee als je een V2 zoekt. Je kunt ook zelf zoeken bij *Bekijken* of *Lijst*.','Zie je iets goeds? Tik op *Ruilen*. Je collega zegt ja of nee.','Is het ja, regel de ruil dan samen met de planning. Pas daarna is hij echt.'];
+const STAPPEN=['Tik op *Aanbieden*. Kies de dag en de dienst die je kwijt wilt.','Kies wat je ervoor terug wilt: een andere dienst of vrij. Je kunt drie keuzes op volgorde zetten.','MATCH Een V1 telt ook mee als je een V2 zoekt. Je kunt ook zelf zoeken bij *Overzicht*: tik een dienst aan en zeg wat jij ervoor hebt.','Zie je iets goeds? Tik op *Ruilen*. Je collega zegt ja of nee.','Is het ja, regel de ruil dan samen met de planning. Pas daarna is hij echt.'];
 /* Staat het mailen uit, dan belooft de app geen mail. */
 const stappen=()=>STAPPEN.map(t=>t.replace('MATCH',S.mail?'Is er een match, dan krijg je een mail.':'Kijk bij *Mijn ruil* of er een match is.'));
 function uitleg(){blad('Zo werkt het',`<div class="vak"><ol class="wensen" style="gap:14px">${stappen().map(t=>`<li><span style="font-weight:400">${h(t).replace(/&#42;(.+?)&#42;|\*(.+?)\*/g,'<b>$1$2</b>')}</span></li>`).join('')}</ol><button class="knop p" data-a="dicht">Begrepen</button></div>`)}
@@ -430,11 +426,11 @@ const dicht=()=>$('blad').close();
 const A={
   dicht,profiel,wissel(){S.inlog=!S.inlog;$('main').innerHTML=inlogScherm()},
   nieuw:()=>formulier(),over(){slaOver($('kaart').dataset.id)},terug(){over.delete(laatste);laatste=null;bewaar.set('over',[...over]);teken()},opnieuw(){over.clear();bewaar.set('over',[]);teken()},
-  wil:e=>wil(e.id),bekijk:e=>bekijk(e.id),eigen:e=>eigen(e.id),wijzig:e=>formulier(S.aanbod.find(a=>a.id===e.id)),
+  wil:e=>wil(e.id),eigen:e=>eigen(e.id),wijzig:e=>formulier(S.aanbod.find(a=>a.id===e.id)),
   passend(){S.alleenPassend=!S.alleenPassend;teken()},dagweg(){S.dag='';teken()},
   mailblad,async mailplak(){const f=document.querySelector('#mailform .fout');f.textContent='';let k;try{k=(await navigator.clipboard.readText()).trim()}catch{f.textContent='Plakken lukte niet. Tik op Zelf invullen en plak de sleutel daar.';return}if(!k){f.textContent='Er is niets gekopieerd. Kopieer de sleutel eerst in Brevo.';return}try{await mailOpslaan(k)}catch(e){f.textContent=e.message}},
   mijnstal(){S.mijnStal=!S.mijnStal;teken()},pdfdeel,uitleg,match,overzicht,ovkopie:()=>kopieer($('ovtekst').value,'Gekopieerd. Plak hem in de groepsapp.'),ovdeel(){const l=document.createElement('a');l.href=wa('',$('ovtekst').value);l.target='_blank';l.rel='noopener';l.click()},
-  anderegeven:geefForm,stuur:e=>stuur(e.id),naarmijn(){dicht();S.tab='mijn';teken();scrollTo(0,0)},
+  stuur:e=>stuur(e.id),naarmijn(){dicht();S.tab='mijn';teken();scrollTo(0,0)},
   async ja(e){await api('antwoorden',{p_id:e.id,p_ja:true});await laad();zeg('De ruil is rond. Regel hem samen met de planning.')},
   async nee(e){await api('antwoorden',{p_id:e.id,p_ja:false});await laad()},
   st(e){if(e.s!=='afgekeurd')return A.stja(e);vraag('Ruil terugdraaien?','De ruil vervalt voor jullie allebei en de diensten staan weer open.','Terugdraaien','stja',`data-s="afgekeurd" data-id="${h(e.id)}"`)},
