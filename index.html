@@ -405,7 +405,7 @@ async function pdfdeel(){
 const STAPPEN=['*Aanbieden*: kies de dienst die je kwijt wilt en wat je ervoor terug wilt.','*Overzicht*: bekijk alle diensten. Tik er een aan en zeg welke dienst jij ervoor hebt.','MATCH','Zegt je collega ja? Regel de ruil dan samen met de planning.'];
 /* Staat het mailen uit, dan belooft de app geen mail. */
 const stappen=()=>STAPPEN.map(t=>t.replace('MATCH',S.mail?'Past jouw dienst bij die van een collega? Dan krijg je een mail.':'*Mijn ruil*: kijk of er een match is.'));
-function uitleg(){blad('Zo werkt het',`<div class="vak"><ol class="wensen" style="gap:14px">${stappen().map(t=>`<li><span style="font-weight:400">${h(t).replace(/&#42;(.+?)&#42;|\*(.+?)\*/g,'<b>$1$2</b>')}</span></li>`).join('')}</ol><button class="knop p" data-a="dicht">Begrepen</button></div>`)}
+function uitleg(){blad('Zo werkt het',`<div class="vak"><ol class="wensen" style="gap:14px">${stappen().map(t=>`<li><span style="font-weight:400">${h(t).replace(/&#42;(.+?)&#42;|\*(.+?)\*/g,'<b>$1$2</b>')}</span></li>`).join('')}</ol><div class="ruil" style="margin:0"><h3>Een experiment van een collega</h3><p>Ik heb Dienstruil in mijn vrije tijd gemaakt, met de beste bedoelingen: minder losse papiertjes en vaker een dienst die bij je past. Het is geen officiële app van het werk en er kan nog iets misgaan. Een ruil telt pas als de planning akkoord is.</p><p>Werkt er iets niet of heb je een idee? Laat het me weten. Groet, Raimond</p></div><button class="knop p" data-a="dicht">Begrepen</button></div>`)}
 async function mailblad(){
   if(!S.ik?.beheerder)return zeg('Alleen de beheerder kan dit instellen.');
   const r=await api('beheer');
@@ -447,7 +447,24 @@ const A={
   async accwegja(){await api('account_weg');token=null;bewaar.set('token',null);S.ik=null;vorig='';dicht();teken()},
   nieuwelink:()=>vraag('Nieuwe link maken?','Met de oude link kan niemand zich meer aanmelden. Wie al een account heeft, merkt er niets van. Deel daarna de nieuwe link.','Nieuwe link','nieuwelinkja'),
   async nieuwelinkja(){await api('beheer_code',{p_code:[...crypto.getRandomValues(new Uint8Array(5))].map(x=>x.toString(16).padStart(2,'0')).join('')});await laad();await profiel();zeg('De nieuwe link is klaar')},
-  nodig(){return kopieer(`*Dienst ruilen? Dat kan nu in Dienstruil*\n\n${stappen().map((t,i)=>(i+1)+'. '+t).join('\n')}\n\nDoe mee:\n${DEMO?'[link naar de website]':url()}\n\nEerste keer? Vul je naam, mailadres, stalling en een zelfgekozen pincode in. Je hoeft niets te installeren.`,'Gekopieerd. Plak hem in de groepsapp.')},
+  nodig(){return kopieer(`Hoi collega's,
+
+Het nieuwe rooster is voor veel van ons anders uitgepakt dan gehoopt. Er wordt dus volop geruild, en met al die losse papiertjes raakt iedereen het overzicht kwijt.
+
+Daarom heb ik in mijn vrije tijd *Dienstruil* gemaakt: één plek waar je diensten aanbiedt, zoekt en ruilt. Zo krijgen we hopelijk allemaal wat vaker de dienst die bij ons past.
+
+*Zo werkt het*
+${stappen().map((t,i)=>(i+1)+'. '+t).join('\n')}
+
+*Doe mee*
+${DEMO?'[link naar de website]':url()}
+Vul de eerste keer je naam, mailadres, stalling en een zelfgekozen pincode in. Je hoeft niets te installeren.
+
+*Goed om te weten*
+Dit is een experiment. Ik heb het met de beste bedoelingen gemaakt, maar het is geen officiële app van het werk en er kan nog iets misgaan. Een ruil telt pas als de planning akkoord is. Werkt er iets niet of heb je een idee? Laat het me weten, dan maken we het samen beter.
+
+Groet,
+${DEMO?'Raimond':S.ik.naam}`,'Gekopieerd. Plak hem in de groepsapp.')},
   pin:e=>blad('Nieuwe pincode',`<form id="pinform" data-id="${h(e.id)}"><label for="n_pin">Tijdelijke pincode voor ${h(e.n)}<input id="n_pin" inputmode="numeric" autocomplete="off" required></label><p class="fout" role="alert"></p><button class="knop p">Opslaan</button></form>`),
   lidweg:e=>vraag(h(e.n)+' verwijderen?','Het account en alle diensten van deze collega worden gewist. Dit kun je niet terugdraaien.','Verwijderen','lidwegja',`data-id="${h(e.id)}"`),
   async lidwegja(e){await api('beheer_lid_weg',{p_lid:e.id});await laad();await profiel()}
