@@ -142,8 +142,8 @@ const dt=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const plus=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return ymd(d)};
 const vandaag=()=>ymd(new Date());
 const ma=s=>plus(s,-((dt(s).getDay()+6)%7));
-const lang=s=>dt(s).toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long'});
-const kort=s=>dt(s).toLocaleDateString('nl-NL',{weekday:'short',day:'numeric',month:'short'});
+const lang=s=>dt(s).toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const kort=s=>dt(s).toLocaleDateString('nl-NL',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
 const min=t=>{const[a,b]=t.split(':').map(Number);return a*60+b};
 const klok=m=>{m=((m%1440)+1440)%1440;return p2(Math.floor(m/60))+':'+p2(m%60)};
 const eind=d=>min(d.tot)+(min(d.tot)<=min(d.van)?1440:0);
@@ -452,7 +452,7 @@ async function maakPdf(l){
   d.setFont('helvetica','normal').setFontSize(11).setTextColor(90).text(`Stand van ${nu.toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}, ${p2(nu.getHours())}:${p2(nu.getMinutes())}. ${l.length===1?'1 dienst':l.length+' diensten'}.`,14,27);
   const link=url();if(link)d.setTextColor(217,56,30).textWithLink('Ruilen? Tik hier om Dienstruil te openen',14,33,{url:link});
   d.autoTable({startY:38,margin:{left:14,right:14,bottom:16},head:[['Dag','Dienst','Tijd','Collega','Stalling','Wil ervoor terug']],
-    body:l.length?l.map(a=>{return[kort(a.datum),{content:naamVan(a),styles:{fillColor:kleur[a.soort],fontStyle:'bold',halign:'center'}},tijd(a).replace(/ /g,''),a.naam,a.stalling,a.wensen.map((w,i)=>(a.wensen.length>1?(i+1)+'. ':'')+wensTekst(w,a)).join('\n')+(a.opmerking?'\n"'+a.opmerking+'"':'')]}):[[{content:'Er staan nu geen diensten open.',colSpan:6}]],
+    body:l.length?l.map(a=>{return[kort(a.datum),{content:naamVan(a),styles:{fillColor:kleur[a.soort],fontStyle:'bold',halign:'center'}},tijd(a).replace(' – ','–'),a.naam,a.stalling,a.wensen.map((w,i)=>(a.wensen.length>1?(i+1)+'. ':'')+wensTekst(w,a)).join('\n')+(a.opmerking?'\n"'+a.opmerking+'"':'')]}):[[{content:'Er staan nu geen diensten open.',colSpan:6}]],
     theme:'plain',styles:{font:'helvetica',fontSize:10,cellPadding:2.2,textColor:[23,26,29],valign:'top',lineColor:[217,213,207],lineWidth:{top:.2}},headStyles:{fillColor:[23,26,29],textColor:255,lineWidth:0},
     columnStyles:{0:{fontStyle:'bold',cellWidth:24},1:{cellWidth:17},2:{cellWidth:25},3:{cellWidth:28},4:{cellWidth:26}},rowPageBreak:'avoid',
     didDrawPage:()=>d.setFont('helvetica','normal').setFontSize(9).setTextColor(120).text('Pagina '+d.getNumberOfPages(),196,289,{align:'right'})});
