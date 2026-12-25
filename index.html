@@ -348,7 +348,7 @@ function mijnScherm(){
   const mt=mijnMatches();
   return deel('Voorstellen aan jou',v.filter(x=>x.status==='open'&&x.naarLid===I))+(mt.length?`<h2 class="kop">Matches voor jou</h2><div class="lijst">${mt.map(([m,a])=>matchKnop(m,a)).join('')}</div>`:'')+deel('Ruil rond',v.filter(x=>['akkoord','ingediend'].includes(x.status)))+deel('Door jou gevraagd',v.filter(x=>x.status==='open'&&x.vanLid===I))+
   `<h2 class="kop">Mijn aangeboden diensten</h2><div class="lijst">${mijn().map(a=>`<button class="regel" data-a="eigen" data-id="${h(a.id)}">${regel(a,'1. '+h(wensKort(a)))}</button>`).join('')||'<p class="zacht">Je biedt nog niets aan.</p>'}</div><button class="knop" style="margin-top:10px" data-a="nieuw">Dienst aanbieden</button>`+
-  deel('Afgehandeld',v.filter(x=>['goedgekeurd','afgekeurd','nee'].includes(x.status)))}
+  deel('Afgehandeld (verdwijnt na 3 dagen)',v.filter(x=>['goedgekeurd','afgekeurd','nee'].includes(x.status)))}
 
 /* ---------- Vegen ---------- */
 function sleepbaar(){
@@ -442,7 +442,7 @@ async function stuur(geboden){
 function eigen(id){const a=S.aanbod.find(x=>x.id===id);if(!a)return;
   const mt=matches(a);
   const t=`Wie wil ruilen? Ik bied: ${inTekst(a)}.\nDit wil ik ervoor terug:\n${a.wensen.map((w,i)=>(i+1)+'. '+wensTekst(w,a)).join('\n')}\n${url()}`;
-  blad('Jouw eigen dienst',`<div class="vak"><div class="regel">${regel(a)}</div><p>Deze dienst bied je zelf aan. Collega\'s kunnen erop reageren, jij niet.</p>${mt.length?`<h3>${mt.length===1?'Er is een match':'Er zijn '+mt.length+' matches'}</h3><div class="lijst">${mt.map(x=>matchKnop(a,x)).join('')}</div>`:'<p>Nog geen match. Zodra iemand iets plaatst dat past, '+(S.mail?'krijg je een mail en ':'')+'zie je het bij Mijn ruil.</p>'}<h3>Jouw wensen</h3>${wensLijst(a)}<a class="knop p" target="_blank" rel="noopener" href="${h(wa('',t))}">Deel in WhatsApp</a><div class="rij"><button class="knop" data-a="weg" data-id="${h(id)}">Verwijderen</button><button class="knop" data-a="wijzig" data-id="${h(id)}">Wijzigen</button></div></div>`)}
+  blad('Jouw eigen dienst',`<div class="vak"><div class="regel">${regel(a)}</div><p>Deze dienst bied je zelf aan. Collega\'s kunnen erop reageren, jij niet.</p><p>Is hij buiten Dienstruil om geruild? Tik dan op <b>Verwijderen</b>, dan is hij voor iedereen weg.</p>${mt.length?`<h3>${mt.length===1?'Er is een match':'Er zijn '+mt.length+' matches'}</h3><div class="lijst">${mt.map(x=>matchKnop(a,x)).join('')}</div>`:'<p>Nog geen match. Zodra iemand iets plaatst dat past, '+(S.mail?'krijg je een mail en ':'')+'zie je het bij Mijn ruil.</p>'}<h3>Jouw wensen</h3>${wensLijst(a)}<a class="knop p" target="_blank" rel="noopener" href="${h(wa('',t))}">Deel in WhatsApp</a><div class="rij"><button class="knop" data-a="weg" data-id="${h(id)}">Verwijderen</button><button class="knop" data-a="wijzig" data-id="${h(id)}">Wijzigen</button></div></div>`)}
 function match(e){const a=S.aanbod.find(x=>x.id===e.id),m=S.aanbod.find(x=>x.id===e.m);if(!a||!m)return zeg('Deze dienst is net weg.');doel=a;
   blad('Match met '+a.naam,`<div class="vak"><div class="regel">${regel(a,'Jij krijgt')}</div><div class="regel">${regel(m,'Jij geeft')}</div>${vrij(a)||vrij(m)?betekenis(m,S.ik.naam,a,a.naam):a.datum!==m.datum?`<p><b>Jij bent vrij op ${h(lang(m.datum))}</b> en werkt op ${h(lang(a.datum))}.</p>`:''}<p class="klein zacht">${h(rust(a))}</p>${OPM}<button class="knop p" data-a="stuur" data-id="${h(m.id)}">Stel deze ruil voor</button></div>`)}
 async function overzicht(){
