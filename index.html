@@ -407,10 +407,19 @@ const STAPPEN=['Tik op *Aanbieden*. Kies de dag en de dienst die je kwijt wilt.'
 /* Staat het mailen uit, dan belooft de app geen mail. */
 const stappen=()=>STAPPEN.map(t=>t.replace('MATCH',S.mail?'Is er een match, dan krijg je een mail.':'Kijk bij *Mijn ruil* of er een match is.'));
 function uitleg(){blad('Zo werkt het',`<div class="vak"><ol class="wensen" style="gap:14px">${stappen().map(t=>`<li><span style="font-weight:400">${h(t).replace(/&#42;(.+?)&#42;|\*(.+?)\*/g,'<b>$1$2</b>')}</span></li>`).join('')}</ol><button class="knop p" data-a="dicht">Begrepen</button></div>`)}
+async function mailblad(){
+  if(!S.ik?.beheerder)return zeg('Alleen de beheerder kan dit instellen.');
+  const r=await api('beheer');
+  blad('Mailen instellen',`<form id="mailform"><p>Heb je de sleutel in Brevo gekopieerd? Tik dan op de rode knop. Vraagt je telefoon of iPad om toestemming, kies <b>Plak</b>.</p><button type="button" class="knop p" data-a="mailplak">Plak de sleutel en stuur een testmail</button><p class="fout" role="alert"></p>
+   <details><summary style="min-height:44px;padding-top:10px;font-weight:700">Zelf invullen</summary><div class="vak"><label for="m_van">Afzender<input id="m_van" type="email" value="${h(r.afzender||S.ik.email)}" required></label><label for="m_sleutel">Sleutel van Brevo<input id="m_sleutel" type="password" autocomplete="off"></label><button class="knop">Opslaan en testmail sturen</button></div></details></form>`)}
+async function mailOpslaan(k){
+  if(k&&!k.startsWith('xkeysib-'))throw Error('Dit is niet de sleutel van Brevo. Kopieer hem eerst in Brevo en probeer het opnieuw. Hij begint met xkeysib.');
+  await api('beheer_mail',{p_sleutel:k,p_afzender:$('m_van').value,p_site:url()});await laad();
+  blad('Opgeslagen','<div class="vak"><p>Er is een testmail onderweg naar jouw mailadres. Kijk ook bij ongewenste mail.</p><button class="knop p" data-a="dicht">Klaar</button></div>')}
 async function profiel(){
   let b='';
   if(S.ik.beheerder){const r=await api('beheer');b=`<h2 class="kop">Beheer</h2><div class="vak"><button class="knop p" data-a="nodig">Kopieer uitleg en link voor de groepsapp</button><button class="link klein" data-a="nieuwelink">Oude link ongeldig maken</button>
-   <details><summary style="min-height:44px;padding-top:10px;font-weight:700">Mailen instellen (${r.mailAan?'staat aan':'staat nog uit'})</summary><form id="mailform"><label for="m_van">Afzender<input id="m_van" type="email" value="${h(r.afzender)}" required></label><label for="m_sleutel">API-sleutel van Brevo<input id="m_sleutel" type="password" autocomplete="off" ${r.mailAan?'placeholder="Leeg laten is zo houden"':'required'}></label><p class="fout" role="alert"></p><button class="knop p">Opslaan en testmail sturen</button></form></details>
+   <button class="knop" data-a="mailblad">Mailen instellen (${r.mailAan?'staat aan':'staat nog uit'})</button>
    <h3>${r.leden.length} collega's</h3><div class="lijst">${r.leden.map(l=>l.id===S.ik.id?'':`<div class="rij" style="align-items:center"><b style="flex:2">${h(l.naam)}</b><button class="keus" data-a="pin" data-id="${h(l.id)}" data-n="${h(l.naam)}">Pincode</button><button class="keus" data-a="lidweg" data-id="${h(l.id)}" data-n="${h(l.naam)}">Weg</button></div>`).join('')}</div></div>`}
   blad('Profiel',`<form id="profielform"><label for="p_naam">Naam<input id="p_naam" maxlength="40" value="${h(S.ik.naam)}" required></label><label for="p_mail">Mailadres<input id="p_mail" type="email" value="${h(S.ik.email)}" required></label><label for="p_tel">Mobiel nummer (hoeft niet)<input id="p_tel" type="tel" value="${h(S.ik.telefoon)}"></label>${stalVeld('p_stal',S.ik.stalling)}<label for="p_mailen" style="display:flex;align-items:center;gap:12px;min-height:44px"><input id="p_mailen" type="checkbox" style="width:24px;min-height:24px" ${S.ik.mailen?'checked':''}>Mail mij bij een match of voorstel</label><p class="fout" role="alert"></p><button class="knop p">Opslaan</button></form><div class="vak" style="margin-top:12px"><button class="knop" data-a="uit">Uitloggen</button>${S.ik.beheerder?'':'<button class="link klein" data-a="accweg">Mijn account en diensten verwijderen</button>'}</div>${b}`)}
 const vraag=(t,uitleg,knop,a,data='')=>blad(t,`<div class="vak"><p>${uitleg}</p><div class="rij"><button class="knop" data-a="dicht">Annuleren</button><button class="knop p" data-a="${a}" ${data}>${knop}</button></div></div>`);
@@ -423,6 +432,7 @@ const A={
   nieuw:()=>formulier(),over(){slaOver($('kaart').dataset.id)},terug(){over.delete(laatste);laatste=null;bewaar.set('over',[...over]);teken()},opnieuw(){over.clear();bewaar.set('over',[]);teken()},
   wil:e=>wil(e.id),bekijk:e=>bekijk(e.id),eigen:e=>eigen(e.id),wijzig:e=>formulier(S.aanbod.find(a=>a.id===e.id)),
   passend(){S.alleenPassend=!S.alleenPassend;teken()},dagweg(){S.dag='';teken()},
+  mailblad,async mailplak(){const f=document.querySelector('#mailform .fout');f.textContent='';let k;try{k=(await navigator.clipboard.readText()).trim()}catch{f.textContent='Plakken lukte niet. Tik op Zelf invullen en plak de sleutel daar.';return}if(!k){f.textContent='Er is niets gekopieerd. Kopieer de sleutel eerst in Brevo.';return}try{await mailOpslaan(k)}catch(e){f.textContent=e.message}},
   mijnstal(){S.mijnStal=!S.mijnStal;teken()},pdfdeel,uitleg,match,overzicht,ovkopie:()=>kopieer($('ovtekst').value,'Gekopieerd. Plak hem in de groepsapp.'),ovdeel(){const l=document.createElement('a');l.href=wa('',$('ovtekst').value);l.target='_blank';l.rel='noopener';l.click()},
   anderegeven:geefForm,stuur:e=>stuur(e.id),naarmijn(){dicht();S.tab='mijn';teken();scrollTo(0,0)},
   async ja(e){await api('antwoorden',{p_id:e.id,p_ja:true});await laad();zeg('De ruil is rond. Regel hem samen met de planning.')},
@@ -453,7 +463,7 @@ document.addEventListener('change',e=>{const k=e.target.dataset?.w;if(k){W.w[+e.
   if(e.target.id==='f_dienst')$('anders').hidden=e.target.value!=='anders';if(e.target.id==='soortfilter'){S.f=e.target.value?[e.target.value]:[];teken()}
   if(e.target.id==='f_datum'){const f=$('f_dienst'),o=f.querySelector('[value=G1]');o.disabled=!bestaat('G1',e.target.value);if(o.disabled&&f.value==='G1')f.value=''}if(e.target.id==='dagfilter'){S.dag=e.target.value;teken()}});
 document.addEventListener('submit',async ev=>{
-  ev.preventDefault();const f=ev.target,k=f.querySelector('.knop.p'),fout=f.querySelector('.fout');k.disabled=true;fout.textContent='';
+  ev.preventDefault();const f=ev.target,k=f.querySelector('.knop.p')||f.querySelector('.knop'),fout=f.querySelector('.fout');k.disabled=true;fout.textContent='';
   try{
     if(f.id==='inlogform'){const r=S.inlog?await api('inloggen',{p_email:$('mail').value,p_pin:$('pin').value}):await api('aanmelden',{p_naam:$('naam').value,p_email:$('mail').value,p_telefoon:$('mobiel').value,p_stalling:leesStal('stal'),p_pin:$('pin').value,p_groepscode:uitnodiging()||bewaar.get('code')||''});
       token=r.token;if(!DEMO)bewaar.set('token',token);vorig='';if(uitnodiging())S.tab='alle';if(location.hash)history.replaceState(null,'',location.pathname);await laad()}
@@ -461,7 +471,7 @@ document.addEventListener('submit',async ev=>{
       const r=await api('plaatsen',{p_dienst:{...v,id:W.id,wensen,openbaar:true,opmerking:$('f_opm').value.trim()}});await laad();eigen(r.id);zeg('Je dienst staat erin.')}
     if(f.id==='geefform'){const r=await api('plaatsen',{p_dienst:{...leesDienst(),wensen:[],opmerking:'',openbaar:false}});await stuur(r.id)}
     if(f.id==='profielform'){await api('profiel',{p_naam:$('p_naam').value,p_email:$('p_mail').value,p_telefoon:$('p_tel').value,p_stalling:leesStal('p_stal'),p_mailen:$('p_mailen').checked});await laad();dicht();zeg('Opgeslagen')}
-    if(f.id==='mailform'){await api('beheer_mail',{p_sleutel:$('m_sleutel').value,p_afzender:$('m_van').value,p_site:url()});dicht();zeg('Opgeslagen. Kijk of de testmail binnenkomt.')}
+    if(f.id==='mailform')await mailOpslaan($('m_sleutel').value.trim());
     if(f.id==='pinform'){await api('beheer_pin',{p_lid:f.dataset.id,p_pin:$('n_pin').value});dicht();zeg('Pincode opgeslagen')}
   }catch(e){fout.textContent=e.message}finally{k.disabled=false}
 });
@@ -469,7 +479,10 @@ if(uitnodiging())bewaar.set('code',uitnodiging());
 if(uitnodiging()&&(DEMO||token)){S.tab='alle';try{history.replaceState(null,'',location.pathname)}catch{}}
 const ververs=()=>{if(!document.hidden&&S.ik&&!sleep)laad().catch(()=>{})};
 if(!DEMO){setInterval(ververs,30000);document.addEventListener('visibilitychange',ververs)}
-laad().catch(e=>{if(!S.ik&&token)$('main').innerHTML=`<div class="leeg"><h2>${h(e.message)}</h2><button class="knop p" onclick="location.reload()">Opnieuw proberen</button></div>`});
+/* De link met #mail opent meteen het scherm voor de sleutel */
+const naarMail=()=>{if(location.hash==='#mail'&&S.ik){history.replaceState(null,'',location.pathname);mailblad().catch(e=>zeg(e.message))}};
+addEventListener('hashchange',naarMail);
+laad().then(naarMail).catch(e=>{if(!S.ik&&token)$('main').innerHTML=`<div class="leeg"><h2>${h(e.message)}</h2><button class="knop p" onclick="location.reload()">Opnieuw proberen</button></div>`});
 }
 </script>
 </body>
