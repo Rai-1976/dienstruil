@@ -236,7 +236,7 @@ async function laad(){
   if(!token){teken();return}
   const o=await api('overzicht'),j=JSON.stringify(o);
   if(j===vorig&&S.ik)return;
-  vorig=j;Object.assign(S,o);if(!sleep)teken();
+  vorig=j;Object.assign(S,o);adres();if(!sleep)teken();
 }
 
 /* ---------- Bouwstenen ---------- */
@@ -276,8 +276,11 @@ function teken(){
   if(S.tab==='swipen')sleepbaar();
 }
 const appVak=(id,aan)=>`<label for="${id}" style="display:flex;align-items:center;gap:12px;min-height:44px"><input id="${id}" type="checkbox" style="width:24px;min-height:24px;flex:none" ${aan?'checked':''}><span>Collega's mogen mij direct appen. Ze zien dan mijn nummer.</span></label>`;
-const uitnodiging=()=>/^#groep-[\w-]+$/.test(location.hash)?location.hash.slice(7):'';
-function inlogScherm(){const nieuw=!S.inlog;return`<form id="inlogform" class="vak" style="margin-top:12px">
+/* #groep- komt uit de groepsapp en opent het overzicht. #g- staat na het inloggen in de adresbalk, zodat ook een gekopieerd adres werkt. */
+const uitnodiging=()=>location.hash.match(/^#(?:groep|g)-([\w-]+)$/)?.[1]||'';
+const adres=()=>{if(DEMO||!S.code||location.hash==='#mail'||location.hash==='#g-'+S.code)return;bewaar.set('code',S.code);try{history.replaceState(null,'',location.pathname+'#g-'+S.code)}catch{}};
+const geenLink=()=>`<div class="leeg"><h2>Deze link is niet compleet</h2><p>Aanmelden kan alleen met de hele link.</p><p>Ga naar het bericht over Dienstruil in de groepsapp en <b>tik daar op de link</b>. Typ hem niet over.</p><button class="knop p" data-a="wissel">Ik heb al een account</button></div>`;
+function inlogScherm(){const nieuw=!S.inlog;if(nieuw&&!DEMO&&!uitnodiging()&&!bewaar.get('code'))return geenLink();return`<form id="inlogform" class="vak" style="margin-top:12px">
   <h2>${nieuw?'Aanmelden':'Inloggen'}</h2>
   ${nieuw?'<label for="naam">Naam<input id="naam" autocomplete="name" maxlength="40" required></label>':''}
   <label for="mail">Mailadres<input id="mail" type="email" autocomplete="email" autocapitalize="off" required></label>${nieuw?'<p class="klein zacht" style="margin-top:-6px">Hiermee log je in. We kunnen je hierop ook bericht sturen bij een match.</p><label for="mobiel">Mobiel nummer (hoeft niet)<input id="mobiel" type="tel" autocomplete="tel"></label>'+appVak('appen')+stalVeld('stal'):''}
@@ -553,12 +556,12 @@ document.addEventListener('submit',async ev=>{
   }catch(e){fout.textContent=e.message}finally{k.disabled=false}
 });
 if(uitnodiging())bewaar.set('code',uitnodiging());
-if(uitnodiging()&&(DEMO||token)){S.tab='alle';try{history.replaceState(null,'',location.pathname)}catch{}}
+if(location.hash.startsWith('#groep-')&&uitnodiging()&&(DEMO||token)){S.tab='alle';try{history.replaceState(null,'',location.pathname)}catch{}}
 const ververs=()=>{if(!document.hidden&&S.ik&&!sleep)laad().catch(()=>{})};
 if(!DEMO){setInterval(ververs,30000);document.addEventListener('visibilitychange',ververs)}
 /* De link met #mail opent meteen het scherm voor de sleutel */
-const naarMail=()=>{if(location.hash==='#mail'&&S.ik){history.replaceState(null,'',location.pathname);mailblad().catch(e=>zeg(e.message))}};
-addEventListener('hashchange',naarMail);
+const naarMail=()=>{if(location.hash==='#mail'&&S.ik){history.replaceState(null,'',location.pathname);adres();mailblad().catch(e=>zeg(e.message))}};
+addEventListener('hashchange',()=>{if(uitnodiging()&&!S.ik){bewaar.set('code',uitnodiging());S.inlog=false;teken()}naarMail()});
 laad().then(naarMail).catch(e=>{if(!S.ik&&token)$('main').innerHTML=`<div class="leeg"><h2>${h(e.message)}</h2><button class="knop p" onclick="location.reload()">Opnieuw proberen</button></div>`});
 }
 </script>
