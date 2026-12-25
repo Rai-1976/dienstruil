@@ -71,6 +71,7 @@ nav b{position:absolute;top:5px;left:calc(50% + 8px);background:var(--rood);colo
 .badge{justify-self:start;background:var(--ok);color:var(--bg);font-weight:700;border-radius:8px;padding:4px 10px;font-size:14px}
 .wensen{margin:0;padding:0;list-style:none;counter-reset:w;display:grid;gap:6px}.wensen li{counter-increment:w;display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start;font-weight:600}.wensen li::before{content:counter(w);background:var(--ink);color:var(--bg);border-radius:8px;text-align:center;font-weight:900;line-height:26px}
 .wrij{border:2px solid var(--lijn);border-radius:14px;padding:10px 12px 12px;display:grid;gap:8px}.wkop{display:flex;align-items:center;gap:4px;font-weight:700}.wkop span{flex:1}.wkop button{min-width:44px;font-weight:700}.wkop button:disabled{opacity:.25}
+.badge.half{background:var(--bg);color:var(--ink);border:2px solid var(--ok)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border-radius:8px;padding:3px 10px;font-weight:700;font-size:15px}
 .chip.n{background:var(--bg);border:1px solid var(--lijn)}
@@ -140,14 +141,19 @@ const eind=d=>min(d.tot)+(min(d.tot)<=min(d.van)?1440:0);
 /* Wensen staan op volgorde. wat: dienst (andere dienst, zelfde dag), vrij (vrij die dag, werken op een andere dag), geen (vrij, niets terug) */
 const nr=n=>(n+1)+'e keus';
 const soortOk=(w,d)=>w.dienst==='*'||w.dienst===d.soort||w.dienst===d.code;
-const wensOk=(a,w,d)=>w.wat!=='geen'&&soortOk(w,d)&&(w.wat==='dienst'?d.datum===a.datum:d.datum!==a.datum&&(w.wanneer==='alles'||(w.wanneer==='week'&&ma(d.datum)===ma(a.datum))||(w.wanneer==='dag'&&d.datum===w.dag)));
+/* Bijna: een V2 gevraagd en een V1 aangeboden */
+const lijktOp=(w,d)=>soortOk(w,d)||CODES[w.dienst]?.[0]===d.soort;
+const wensOk=(a,w,d,test)=>w.wat!=='geen'&&test(w,d)&&(w.wat==='dienst'?d.datum===a.datum:d.datum!==a.datum&&(w.wanneer==='alles'||(w.wanneer==='week'&&ma(d.datum)===ma(a.datum))||(w.wanneer==='dag'&&d.datum===w.dag)));
 /* De hoeveelste wens van a wordt vervuld door dienst d? -1 is geen */
-const keus=(a,d)=>a.wensen.findIndex(w=>wensOk(a,w,d));
+const precieseKeus=(a,d)=>a.wensen.findIndex(w=>wensOk(a,w,d,soortOk));
+const keus=(a,d)=>{const i=precieseKeus(a,d);return i>=0?i:a.wensen.findIndex(w=>wensOk(a,w,d,lijktOp))};
+const bijna=(a,d)=>precieseKeus(a,d)<0&&keus(a,d)>=0;
 const gratis=a=>a.wensen.some(w=>w.wat==='geen');
 /* Beste combinatie van dienst a met een van mijn diensten */
-function beste(a){let b={punten:0};for(const m of mijn()){const hun=keus(a,m),mij=keus(m,a),punten=hun>=0&&mij>=0?100-hun-mij:mij>=0?20-mij:hun>=0?10-hun:0;if(punten>b.punten)b={punten,m,hun,mij}}return b}
+function beste(a){let b={punten:0};for(const m of mijn()){const hun=keus(a,m),mij=keus(m,a),punten=hun>=0&&mij>=0?(bijna(a,m)||bijna(m,a)?100:200)-hun-mij:mij>=0?20-mij:hun>=0?10-hun:0;if(punten>b.punten)b={punten,m,hun,mij}}return b}
 const score=a=>beste(a).punten;
-const matches=m=>anderen().filter(a=>keus(a,m)>=0&&keus(m,a)>=0).sort((a,b)=>keus(m,a)+keus(a,m)-keus(m,b)-keus(b,m));
+const rang=(m,a)=>keus(m,a)+keus(a,m)+(bijna(m,a)||bijna(a,m)?100:0);
+const matches=m=>anderen().filter(a=>keus(a,m)>=0&&keus(m,a)>=0).sort((a,b)=>rang(m,a)-rang(m,b));
 
 /* ---------- Verbinding ---------- */
 let token=DEMO?null:bewaar.get('token');
@@ -262,7 +268,7 @@ function swipen(){
   return`<div id="stapel"><article class="kaart" id="kaart" data-id="${h(a.id)}">
    <div class="lucht s-${h(a.soort)}">${tekening(a.soort)}<span class="stempel r">Ruilen</span><span class="stempel l">Overslaan</span>
     <div><p class="datum">${h(lang(a.datum))}</p><p class="code">${h(a.code)}</p><p class="tijd">${h(tijd(a))}</p>${extra(a)?`<p>${h(extra(a))}</p>`:''}</div></div>
-   <div class="wens">${s.punten>50?`<span class="badge">Match: ${nr(s.mij)} voor jou, ${nr(s.hun)} voor ${h(a.naam)}</span>`:s.punten>10?'<span class="badge">Dit is wat jij zoekt</span>':s.punten?'<span class="badge">Jij hebt wat hier gevraagd wordt</span>':''}
+   <div class="wens">${s.punten>50?`<span class="badge ${s.punten>150?'':'half'}">${h(matchTekst(s.m,a))}</span>`:s.punten>10?'<span class="badge">Dit is wat jij zoekt</span>':s.punten?'<span class="badge">Jij hebt wat hier gevraagd wordt</span>':''}
     <h3>${h(a.naam)} wil hiervoor terug</h3>${wensLijst(a,2)}${a.opmerking?`<p class="zacht">“${h(a.opmerking)}”</p>`:''}</div></article>
    <div class="rij" style="margin-top:12px;position:sticky;bottom:74px"><button class="knop" data-a="over">Overslaan</button><button class="knop p" data-a="wil" data-id="${h(a.id)}">Ruilen</button></div>
    ${laatste&&over.has(laatste)?'<button class="link klein" data-a="terug">Vorige terughalen</button>':''}</div>`}
@@ -284,7 +290,7 @@ function ruilKaart(v){
   else{k=`<p><b>${STAP[v.status]}</b></p>`;
    if(['akkoord','ingediend'].includes(v.status))k+=`<button class="knop p" data-a="kopieer" data-id="${h(v.id)}">Kopieer tekst voor de planning</button>${appKnop(v.tel,ander,`Hoi ${ander}, onze ruil is rond. Zullen we hem samen regelen met de planning?`)}<div class="rij"><button class="knop" data-a="st" data-s="afgekeurd" data-id="${h(v.id)}">Gaat niet door</button><button class="knop" data-a="st" data-s="goedgekeurd" data-id="${h(v.id)}">Is geregeld</button></div>`}
   return`<article class="ruil"><h3>${h(ander)}</h3><div class="regel">${krijg?regel(krijg,'Jij krijgt'):'<span class="tegel" style="background:var(--bg)">0</span><span><b>Jij krijgt niets terug</b></span>'}</div><div class="regel">${geef?regel(geef,'Jij geeft'):'<span class="tegel" style="background:var(--bg)">0</span><span><b>Jij geeft niets</b><br><span class="klein zacht">Extra dienst</span></span>'}</div>${k}</article>`}
-const matchKnop=(m,a)=>`<button class="regel" data-a="match" data-m="${h(m.id)}" data-id="${h(a.id)}">${tegel(a)}<span><b>${h(a.naam)}: ${h(kort(a.datum))}, ${h(tijd(a))}</b><br><span class="klein zacht">Voor jouw ${h(m.code)} van ${h(kort(m.datum))}. ${nr(keus(m,a))} voor jou, ${nr(keus(a,m))} voor ${h(a.naam)}</span></span></button>`;
+const matchKnop=(m,a)=>`<button class="regel" data-a="match" data-m="${h(m.id)}" data-id="${h(a.id)}">${tegel(a)}<span><b>${h(a.naam)}: ${h(kort(a.datum))}, ${h(tijd(a))}</b><br><span class="klein zacht">Voor jouw ${h(m.code)} van ${h(kort(m.datum))}. ${h(matchTekst(m,a))}</span></span></button>`;
 function mijnScherm(){
   const v=S.voorstellen,I=S.ik.id,deel=(t,l)=>l.length?`<h2 class="kop">${t}</h2>${l.map(ruilKaart).join('')}`:'';
   const mt=mijn().flatMap(m=>matches(m).map(a=>[m,a])).filter(([m,a])=>!v.some(x=>x.status==='open'&&x.vanLid===a.lid&&x.gevraagd.id===m.id&&x.geboden?.id===a.id));
@@ -314,6 +320,8 @@ const leesStal=id=>{const v=$(id).value==='anders'?$(id+'_a').value.trim():$(id)
 const opties=(o,k)=>Object.entries(o).map(([v,t])=>`<option value="${v}" ${v===k?'selected':''}>${t}</option>`).join('');
 const codeOpties=k=>opties(Object.fromEntries(Object.entries(CODES).map(([c,x])=>[c,`${c} (${x[1]} – ${x[2]})`])),k);
 const ELKE={vroeg:'Elke vroege dienst',dag:'Elke dagdienst',tussen:'Elke tussendienst',gebroken:'Elke gebroken dienst',laat:'Elke late dienst'};
+/* Hoe goed past het? Bij een bijna-match staat erbij wat er anders is. */
+const matchTekst=(m,a)=>bijna(m,a)||bijna(a,m)?'Bijna-match. '+[bijna(m,a)&&`Jij zoekt ${dNaam(m.wensen[keus(m,a)].dienst)}, dit is ${a.code}`,bijna(a,m)&&`${a.naam} zoekt ${dNaam(a.wensen[keus(a,m)].dienst)}, jij hebt ${m.code}`].filter(Boolean).join('. '):`Match: ${nr(keus(m,a))} voor jou, ${nr(keus(a,m))} voor ${a.naam}`;
 const LETTER={vroeg:'V (maakt niet uit welke)',laat:'L (maakt niet uit welke)',gebroken:'G (maakt niet uit welke)'};
 const precies=k=>({dag:'D',tussen:'T'})[k]||k;
 const dienstVelden=(d,titel)=>{const los=d.code&&!CODES[d.code];return`<label for="f_dienst">${titel}<select id="f_dienst" required><option value="">Kies je dienst</option>${codeOpties(d.code)}<option value="anders" ${los?'selected':''}>Staat er niet bij</option></select></label>
@@ -348,10 +356,10 @@ function wil(id){
   const kop=`<div class="regel">${regel(a,h(a.naam)+' biedt')}</div><p class="klein zacht">${h(rust(a))}</p>`;
   const over=gratis(a)?`<button class="knop p" data-a="stuur" data-id="">Overnemen zonder iets terug te geven</button><p class="klein zacht">Je werkt dan een dienst extra.</p>`:'';
   if(over&&a.wensen.length===1)return blad('Dienst overnemen',`<div class="vak">${kop}${over}</div>`);
-  const orde=x=>{const k=keus(a,x);return k<0?99:k};
+  const orde=x=>{const k=keus(a,x);return k<0?99:k+(bijna(a,x)?20:0)};
   const l=mijn().sort((x,y)=>orde(x)-orde(y)||x.datum.localeCompare(y.datum));
   blad('Welke dienst geef jij?',`<div class="vak">${kop}<h3>${h(a.naam)} wil hiervoor terug</h3>${wensLijst(a)}
-   <div class="lijst">${l.map(m=>`<button class="regel" data-a="stuur" data-id="${h(m.id)}">${regel(m,keus(a,m)>=0?`<b style="color:var(--ok)">${nr(keus(a,m))} van ${h(a.naam)}</b>`:'Anders dan gevraagd, vragen mag')}</button>`).join('')}</div>
+   <div class="lijst">${l.map(m=>`<button class="regel" data-a="stuur" data-id="${h(m.id)}">${regel(m,keus(a,m)>=0?`<b style="color:var(--ok)">${bijna(a,m)?'Lijkt op de ':''}${nr(keus(a,m))} van ${h(a.naam)}</b>`:'Anders dan gevraagd, vragen mag')}</button>`).join('')}</div>
    <button class="knop ${over||l.some(m=>keus(a,m)>=0)?'':'p'}" data-a="anderegeven">Een andere dienst geven</button>${over}</div>`)}
 function geefForm(){const a=doel;blad('Jouw dienst',`<form id="geefform">${datumVeld({datum:a.wensen[0]?.wanneer==='dag'?a.wensen[0].dag:a.wensen[0]?.wat==='vrij'?'':a.datum},'Op welke dag?')}${dienstVelden({code:'',soort:'vroeg',van:'',tot:''},'Welke dienst geef jij?')}${extraVelden({nummer:'',stalling:''})}
   <p class="klein zacht">Deze dienst komt niet in de lijst. Alleen ${h(a.naam)} ziet hem.</p><p class="fout" role="alert"></p><button class="knop p">Stuur voorstel</button></form>`)}
@@ -395,7 +403,7 @@ async function pdfdeel(){
   if(navigator.canShare?.({files:[pdf]}))try{await navigator.share({files:[pdf]});return}catch(e){if(e.name==='AbortError')return}
   if(window.top!==window.self)return zeg('Delen werkt op de echte website.');
   const a=document.createElement('a');a.href=URL.createObjectURL(pdf);a.download=pdf.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);zeg('De PDF is opgeslagen. Voeg hem toe in WhatsApp.')}
-const STAPPEN=['Tik op *Aanbieden*. Kies de dag en de dienst die je kwijt wilt.','Kies wat je ervoor terug wilt: een andere dienst of vrij. Je kunt drie keuzes op volgorde zetten.','Is er een match, dan krijg je een mail. Je kunt ook zelf zoeken bij *Bekijken* of *Lijst*.','Zie je iets goeds? Tik op *Ruilen*. Je collega zegt ja of nee.','Is het ja, regel de ruil dan samen met de planning. Pas daarna is hij echt.'];
+const STAPPEN=['Tik op *Aanbieden*. Kies de dag en de dienst die je kwijt wilt.','Kies wat je ervoor terug wilt: een andere dienst of vrij. Je kunt drie keuzes op volgorde zetten.','Is er een match, dan krijg je een mail. Een V1 telt ook mee als je een V2 zoekt. Je kunt ook zelf zoeken bij *Bekijken* of *Lijst*.','Zie je iets goeds? Tik op *Ruilen*. Je collega zegt ja of nee.','Is het ja, regel de ruil dan samen met de planning. Pas daarna is hij echt.'];
 function uitleg(){blad('Zo werkt het',`<div class="vak"><ol class="wensen" style="gap:14px">${STAPPEN.map(t=>`<li><span style="font-weight:400">${h(t).replace(/&#42;(.+?)&#42;|\*(.+?)\*/g,'<b>$1$2</b>')}</span></li>`).join('')}</ol><button class="knop p" data-a="dicht">Begrepen</button></div>`)}
 async function profiel(){
   let b='';
