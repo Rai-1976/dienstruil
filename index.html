@@ -377,8 +377,8 @@ const mijnMatches=()=>mijn().flatMap(m=>matches(m).map(a=>[m,a])).filter(([m,a])
 function mijnScherm(){
   const v=S.voorstellen,I=S.ik.id,deel=(t,l)=>l.length?`<h2 class="kop">${t}</h2>${l.map(ruilKaart).join('')}`:'';
   const mt=mijnMatches();
-  return roosterTip()+deel('Voorstellen aan jou',v.filter(x=>x.status==='open'&&x.naarLid===I))+(mt.length?`<h2 class="kop">Matches voor jou</h2><div class="lijst">${mt.map(([m,a])=>matchKnop(m,a)).join('')}</div>`:'')+deel('Ruil rond',v.filter(x=>['akkoord','ingediend'].includes(x.status)))+deel('Door jou gevraagd',v.filter(x=>x.status==='open'&&x.vanLid===I))+
-  `<h2 class="kop">Mijn aangeboden diensten</h2><div class="lijst">${mijn().map(a=>`<button class="regel" data-a="eigen" data-id="${h(a.id)}">${regel(a,'1. '+h(wensKort(a)))}</button>`).join('')||'<p class="zacht">Je biedt nog niets aan.</p>'}</div><button class="knop" style="margin-top:10px" data-a="nieuw">Dienst aanbieden</button>`+roosterRegel()+
+  return(roosterTip()||roosterRegel())+deel('Voorstellen aan jou',v.filter(x=>x.status==='open'&&x.naarLid===I))+(mt.length?`<h2 class="kop">Matches voor jou</h2><div class="lijst">${mt.map(([m,a])=>matchKnop(m,a)).join('')}</div>`:'')+deel('Ruil rond',v.filter(x=>['akkoord','ingediend'].includes(x.status)))+deel('Door jou gevraagd',v.filter(x=>x.status==='open'&&x.vanLid===I))+
+  `<h2 class="kop">Mijn aangeboden diensten</h2><div class="lijst">${mijn().map(a=>`<button class="regel" data-a="eigen" data-id="${h(a.id)}">${regel(a,'1. '+h(wensKort(a)))}</button>`).join('')||'<p class="zacht">Je biedt nog niets aan.</p>'}</div><button class="knop" style="margin-top:10px" data-a="nieuw">Dienst aanbieden</button>`+
   deel('Afgehandeld (verdwijnt na 3 dagen)',v.filter(x=>['goedgekeurd','afgekeurd','nee'].includes(x.status)))}
 
 /* ---------- Mijn rooster (extra) ----------
@@ -461,7 +461,7 @@ function roosterAanbod(d){
   if(!m)return{...vrijOp(d),wensen:p?[{wat:'vrij',wanneer:'dag',dag:p.f,dienst:'*'}]:[]};
   return{...m,wensen:p?[{wat:'vrij',wanneer:'dag',dag:p.n,dienst:k(codeOp(p.n,RO.wens))}]:w&&w.code!==m.code&&w.code in CODES&&bestaat(w.code,d)?[{wat:'dienst',wanneer:'zelfde',dag:'',dienst:w.code}]:[]}}
 
-const roosterRegel=()=>{if(!S.rooster)return'';const n=RO?.echt?roosterHits().length:0;return`<h2 class="kop">Extra</h2><button class="regel" data-a="rooster"><span class="tegel s-dag"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 2.5V7M16 2.5V7"/></svg></span><span><b>Mijn rooster</b><br><span class="klein zacht">${!RO?.echt?'Zet je rooster erin en bied een dienst aan met een paar tikken.':n?(n===1?'1 dienst van een collega past':n+' diensten van collega\'s passen')+' bij jouw rooster.':'Kies uit je rooster wat je wilt aanbieden.'}</span></span></button>`};
+const roosterRegel=()=>{if(!S.rooster)return'';const n=RO?.echt?roosterHits().length:0;return`<button class="regel" data-a="rooster"><span class="tegel s-dag"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 2.5V7M16 2.5V7"/></svg></span><span><b>Mijn rooster</b><br><span class="klein zacht">${!RO?.echt?'Zet je rooster erin en bied een dienst aan met een paar tikken.':n?(n===1?'1 dienst van een collega past':n+' diensten van collega\'s passen')+' bij jouw rooster.':'Kies uit je rooster wat je wilt aanbieden.'}</span></span></button>`};
 /* Eenmalige tip, pas als de beheerder Mijn rooster voor iedereen heeft opengezet */
 const roosterTip=()=>S.rooster&&S.roosterOpen&&RO&&!RO.echt&&!bewaar.get('roostertip')?`<div class="nieuw"><h3>Nieuw: zet je rooster in Dienstruil</h3><p>Dan zie je welke diensten bij jou passen. Alleen jij ziet je rooster. Het hoeft niet.</p><div class="rij"><button class="knop" data-a="rtip">Niet nu</button><button class="knop p" data-a="rooster">Bekijken</button></div></div>`:'';
 const kiesKnop='<label for="r_pdf" class="knop p" id="r_kies" style="cursor:pointer">Kies de PDF van je rooster</label>';
@@ -788,6 +788,10 @@ document.addEventListener('submit',async ev=>{
 });
 if(location.hash.startsWith('#groep-')&&uitnodiging()&&(DEMO||token)){S.tab='alle';try{history.replaceState(null,'',location.pathname)}catch{}}
 const ververs=()=>{if(!document.hidden&&S.ik&&!sleep)laad().catch(()=>{})};
+/* Staat de pagina al lang open en is er een nieuwe versie, dan opent die vanzelf zodra je terugkomt. Nooit terwijl er een blad openstaat. */
+let versie='',gekeken=0;
+async function nieuweVersie(){if(document.hidden||Date.now()-gekeken<6e5)return;gekeken=Date.now();try{const r=await fetch(location.pathname,{method:'HEAD',cache:'no-cache'}),v=r.ok&&r.headers.get('etag')||'';if(!v)return;if(!versie)versie=v;else if(v!==versie&&!$('blad').open&&!sleep&&S.ik)location.reload()}catch{}}
+if(!DEMO){nieuweVersie();document.addEventListener('visibilitychange',nieuweVersie)}
 /* Bewaart de app zelf op de telefoon, zodat hij ook opent als de site even weg is */
 if(!DEMO&&'serviceWorker'in navigator)navigator.serviceWorker.register('nood.js').catch(()=>{});
 if(!DEMO){setInterval(ververs,30000);document.addEventListener('visibilitychange',ververs)}
