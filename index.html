@@ -97,6 +97,8 @@ nav b{position:absolute;top:5px;left:calc(50% + 8px);background:var(--rood);colo
 .tegel.lang{font-size:12px;overflow-wrap:anywhere;text-align:center;line-height:1.15}.tegel.half{font-size:19px}
 .filter{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .keus{border-radius:10px;border:2px solid var(--lijn);padding:4px 13px;font-weight:700;min-height:44px;background:var(--bg)}
+/* Naast elkaar: minder rand, zodat Kalender ook op een smalle telefoon op een regel past */
+.rij>.keus{padding-inline:4px}
 .keus[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .kal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:6px}
 .kal>span{text-align:center;font-size:13px;font-weight:700;color:var(--soft)}
