@@ -6,6 +6,9 @@
 <title>Dienstruil</title>
 <meta name="claude:search" content="App waarin buschauffeurs onderling diensten ruilen. Je biedt een dienst aan, zegt wat je ervoor terug wilt, en veegt door de diensten van collega's, een soort Tinder voor diensten. Kaarten met een lucht die past bij het tijdstip van de dienst. Ook: dienstenruil, ruilbeurs, roosterruil.">
 <meta name="apple-mobile-web-app-title" content="Dienstruil">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icoon/apple.png">
+<link rel="icon" type="image/png" href="icoon/icoon-192.png">
 <meta property="og:title" content="Dienstruil: bekijk en ruil diensten">
 <meta property="og:description" content="Tik hier om de aangeboden diensten te zien. Niets installeren.">
 <meta name="robots" content="noindex">
@@ -48,9 +51,10 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;st
 nav b{position:absolute;top:5px;left:calc(50% + 8px);background:var(--rood);color:#fff;border-radius:10px;min-width:20px;padding:1px 5px;font-size:13px;line-height:18px}
 </style>
 <div id="app">
-  <header><h1>Dienstruil</h1><span><button data-a="uitleg">Uitleg</button> <button id="profielknop" data-a="profiel" hidden>Profiel</button></span></header>
+  <header><h1>Dienstruil</h1><span><button data-a="uitleg">Hulp</button> <button id="profielknop" data-a="profiel" hidden>Profiel</button></span></header>
   <p id="demo" hidden>Proefversie met verzonnen collega's. Wat je hier invult, wordt niet bewaard.</p>
   <p id="nood" class="nieuw" role="status" style="margin:4px 16px" hidden></p>
+  <div id="bewaarkaart" class="nieuw" style="margin:4px 16px" hidden><h3>Raak de link niet kwijt</h3><p id="bewaartekst"></p><div class="rij"><button class="knop" data-a="bewaarniet">Niet nu</button><button class="knop p" data-a="bewaarapp">Laat zien hoe</button></div></div>
   <main id="main"><p class="zacht">Laden…</p></main>
 </div>
 <nav id="nav" hidden><div>
@@ -125,6 +129,9 @@ dialog::backdrop{background:rgb(0 0 0/.55)}
 .vb{display:grid;grid-template-columns:62px minmax(0,1fr);gap:14px;align-items:center}
 .vast{position:sticky;top:0;z-index:4;background:var(--bg);padding:6px 0 8px}
 .vkal .kdag{min-height:50px;border:2px solid transparent}.vkal .kdag.nu{border-color:var(--rood);opacity:1}.vkal .kdag.gekozen{background:var(--ok);color:var(--bg)}.vkal .kdag.gekozen b{color:inherit}.vkal .kdag:disabled{cursor:default}
+.hulp{border-bottom:1px solid var(--lijn)}.hulp summary{font-size:17px;min-height:50px;padding:13px 0}.hulp .vak{padding:0 0 16px}.hl{margin:0;padding-left:24px;display:grid;gap:8px}.hl li::marker{font-weight:900}.tijden{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}#hulpaantal:empty{display:none}
+.cijfers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cijfers div{background:var(--vlak);border-radius:14px;padding:12px;display:grid;line-height:1.25}.cijfers b{font-size:36px;font-weight:900;line-height:1.05}.cijfers span{font-weight:700}.cijfers small{color:var(--soft);font-size:13px;margin-top:4px}
+.staven{display:grid;grid-template-columns:62px minmax(0,1fr) 34px;gap:6px 10px;align-items:center;font-size:14px}.staven i{background:var(--vlak);border-radius:6px;height:18px;overflow:hidden}.staven em{display:block;height:100%;background:var(--rood);border-radius:6px}.staven b{text-align:right}
 .codes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.codes .keus{padding:4px 2px;min-height:50px}
 .stap{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:14px}.stap li{counter-increment:s;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;font-size:17px}.stap li::before{content:counter(s);background:var(--ink);color:var(--bg);border-radius:18px;height:36px;line-height:38px;text-align:center;font-weight:900}
 .nieuw{border:2px solid var(--ok);border-radius:18px;padding:14px;display:grid;gap:10px;margin:4px 0 14px}
@@ -308,12 +315,13 @@ function tekening(s){
 /* ---------- Schermen ---------- */
 function teken(){
   const m=$('main'),in_=!!S.ik;
-  $('demo').hidden=!DEMO;$('nav').hidden=$('profielknop').hidden=!in_;
+  $('demo').hidden=!DEMO;if(!in_)$('bewaarkaart').hidden=true;$('nav').hidden=$('profielknop').hidden=!in_;
   if(!in_){if(!m.querySelector('#inlogform'))m.innerHTML=inlogScherm();return}
   const n=S.voorstellen.filter(v=>v.status==='open'&&v.naarLid===S.ik.id).length;
   $('roosterknop').hidden=!S.rooster;$('tel').hidden=!n;$('tel').textContent=n;
   for(const b of document.querySelectorAll('[data-tab]'))b.dataset.tab===S.tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');
   if(S.tab==='rooster'&&!S.rooster)S.tab='mijn';m.innerHTML={swipen,alle,mijn:mijnScherm,rooster}[S.tab]();
+  $('bewaarkaart').hidden=!bewaarKan()||S.oud||!!bewaar.get('bewaarniet')||!['swipen','alle'].includes(S.tab);$('bewaartekst').textContent=`Zet Dienstruil op het scherm van je ${toestel().naam}. Dan open je het voortaan met een tik.`;
   $('nood').hidden=!S.oud;if(S.oud)$('nood').textContent=`Dienstruil is nu niet bereikbaar. Je ziet de lijst van ${S.oud}. Aanbieden en ruilen kan straks weer.`;
   if(S.tab==='swipen')sleepbaar();
 }
@@ -333,7 +341,7 @@ async function linkCheck(){
 const geenLink=()=>linkFout?`<div class="leeg"><h2>Deze link werkt niet</h2><p>De link is oud of niet helemaal gekopieerd. Daarmee kun je je niet aanmelden.</p><p>Zoek in de groepsapp het <b>nieuwste</b> bericht over Dienstruil en tik daar op de link. Lukt het dan nog niet? Vraag Raimond om de link.</p><button class="knop p" data-a="wissel">Ik heb al een account</button></div>`:`<div class="leeg"><h2>Deze link is niet compleet</h2><p>Aanmelden kan alleen met de hele link.</p><p>Ga naar het bericht over Dienstruil in de groepsapp en <b>tik daar op de link</b>. Typ hem niet over.</p><button class="knop p" data-a="wissel">Ik heb al een account</button></div>`;
 function inlogScherm(){const nieuw=!S.inlog;if(nieuw&&!DEMO&&(linkFout||!uitnodiging()&&!bewaar.get('code')))return geenLink();return`<form id="inlogform" class="vak" style="margin-top:12px">
   <h2>${nieuw?'Aanmelden':'Inloggen'}</h2>
-  ${nieuw?'<label for="naam">Naam<input id="naam" autocomplete="name" maxlength="40" required></label>':''}
+  ${!nieuw&&alsApp()?'<p>Log een keer in. Daarna blijf je hier ingelogd.</p>':''}${nieuw?'<label for="naam">Naam<input id="naam" autocomplete="name" maxlength="40" required></label>':''}
   <label for="mail">Mailadres<input id="mail" type="email" autocomplete="email" autocapitalize="off" required></label>${nieuw?'<p class="klein zacht" style="margin-top:-6px">Hiermee log je in. We kunnen je hierop ook bericht sturen bij een match.</p><label for="mobiel">Mobiel nummer (hoeft niet)<input id="mobiel" type="tel" autocomplete="tel"></label>'+appVak('appen')+stalVeld('stal'):''}
   <label for="pin">Pincode (4 tot 8 cijfers)<input id="pin" type="password" inputmode="numeric" autocomplete="${nieuw?'new-password':'current-password'}" required></label>
   ${nieuw?`<p class="klein zacht">Collega's zien je naam en je diensten. Je mailadres ziet niemand. Je nummer ziet alleen iemand met wie je een ruilvoorstel hebt lopen, of iedereen hier als je het vakje aanvinkt.</p>`:''}
@@ -565,6 +573,23 @@ async function leesBestand(f){
    <h3>Kijk deze week even na</h3><div class="lijst">${week.map(d=>{const x=dienstOp(d,b),c=codeOp(d,b);return`<div style="display:flex;justify-content:space-between;gap:10px;background:var(--vlak);border-radius:10px;padding:9px 12px"><span>${h(kort(d))}</span>${x?`<span class="chip s-${h(x.soort)}">${h(naamVan(x))} ${h(x.van)}</span>`:`<b>${c==='VRIJ'?'vrij':c==='VERL'?'verlof':h(c)||'?'}</b>`}</div>`}).join('')}</div>
    <button class="knop p" data-a="rbewaar">Ja, bewaren</button><label for="r_pdf" class="knop" style="cursor:pointer">Nee, ander bestand kiezen</label></div>`)}
 
+/* ---------- Op je beginscherm ----------
+   Chrome en Samsung Internet kunnen het zelf vragen (installeer). Op een iPhone, iPad en Mac doet iemand het met de deelknop. */
+let installeer=null;
+const alsApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const bewaarKan=()=>!DEMO&&!alsApp();
+function toestel(){const u=navigator.userAgent,pad=/iPad/.test(u)||/Macintosh/.test(u)&&navigator.maxTouchPoints>1;
+  return pad?{soort:'ios',naam:'iPad',waar:'rechtsboven'}:/iPhone|iPod/.test(u)?{soort:'ios',naam:'iPhone',waar:'onderaan'}:/Android/.test(u)?{soort:/SamsungBrowser/.test(u)?'samsung':'android',naam:'telefoon'}:/Macintosh/.test(u)&&/Safari/.test(u)&&!/Chrome|Firefox/.test(u)?{soort:'mac',naam:'computer'}:{soort:'computer',naam:'computer'}}
+const deelIcoon='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-8px" role="img" aria-label="vierkantje met een pijl omhoog"><path d="M8 9H6v12h12V9h-2M12 15V3M8.500 6.500 12 3l3.500 3.500"/></svg>';
+function bewaarBlad(){
+  const t=toestel(),L=t.soort==='ios'?[`<b>Tik ${t.waar} op de deelknop</b> ${deelIcoon}<br><span class="klein zacht">Zie je hem niet? Tik dan eerst op de drie puntjes.</span>`,'<b>Kies "Zet op beginscherm"</b><br><span class="klein zacht">Misschien moet je iets naar beneden schuiven of eerst op Meer tikken.</span>','<b>Tik op "Voeg toe".</b>',`<b>Open Dienstruil vanaf je scherm en log een keer in</b> met je mailadres en pincode. Daarna blijf je ingelogd.`]
+    :t.soort==='samsung'?['<b>Tik rechtsonder op de drie streepjes.</b>','<b>Kies "Toevoegen aan" of "Pagina toevoegen aan"</b> en dan "Startscherm".','<b>Tik op "Toevoegen".</b> Dienstruil staat nu tussen je apps.']
+    :t.soort==='android'?['<b>Tik rechtsboven op de drie puntjes.</b>','<b>Kies "Toevoegen aan startscherm"</b> of "App installeren".','<b>Tik op "Toevoegen" of "Installeren".</b> Dienstruil staat nu tussen je apps.']
+    :t.soort==='mac'?[`<b>Klik bovenaan op de deelknop</b> ${deelIcoon}`,'<b>Kies "Voeg toe aan Dock".</b>','<b>Klik op "Voeg toe".</b> Log daarna een keer in met je mailadres en pincode.']
+    :['<b>Kijk rechts in de adresbalk</b> naar een pictogram om te installeren. Klik erop en kies "Installeren".','<b>Zie je dat niet?</b> Druk op Ctrl en D om Dienstruil bij je favorieten te zetten. Op een Mac is dat Cmd en D.'];
+  blad(`Zet Dienstruil op je ${t.naam}`,`<div class="vak" style="gap:18px"><div style="display:flex;gap:14px;align-items:center"><img src="icoon/icoon-192.png" alt="" width="60" height="60" style="flex:none"><p>Je krijgt dit pictogram op je scherm. Je hoeft de link dan niet meer te zoeken.</p></div>${installeer?'<button class="knop p" data-a="installeer">Zet op mijn scherm</button>':`<ol class="stap">${L.map(x=>`<li><span>${x}</span></li>`).join('')}</ol><button class="knop p" data-a="dicht">Begrepen</button>`}</div>`)}
+if(!DEMO){addEventListener('beforeinstallprompt',e=>{e.preventDefault();installeer=e});addEventListener('appinstalled',()=>{installeer=null;bewaar.set('bewaarniet',1);dicht();if(S.ik)teken();zeg('Dienstruil staat op je scherm')})}
+
 /* ---------- Vegen ---------- */
 function sleepbaar(){
   const k=$('kaart');if(!k)return;let x0=null,dx=0;
@@ -720,6 +745,17 @@ async function maakPdf(l){
 async function deelBestand(f,klaar){
   if(navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);zeg(klaar)}
+/* Cijfers voor de beheerder: wat er nu is, wat er in totaal gebeurde en per week. Zonder namen. */
+let cijferT='';
+async function cijferBlad(){
+  const c=await api('beheer_cijfers'),n=c.nu,t=k=>+c.totaal[k]||0,w=k=>+c.week[k]||0,deze=k=>w(k)?`<small>+${w(k)} deze week</small>`:'<small>&nbsp;</small>',proc=(a,b)=>b?Math.round(a/b*100)+'%':'0%';
+  const T=(g,l,o)=>`<div><b>${g}</b><span>${l}</span>${o}</div>`,dagen=c.weken.filter(x=>c.sinds&&plus(x.week,6)>=c.sinds);
+  const staaf=(k,titel)=>{const m=Math.max(1,...dagen.map(x=>+x.cijfers[k]||0));return dagen.some(x=>x.cijfers[k])?`<h3>${titel}</h3><div class="staven">${dagen.map(x=>{const v=+x.cijfers[k]||0;return`<span>${h(dt(x.week).toLocaleDateString('nl-NL',{day:'numeric',month:'short'}))}</span><i><em style="width:${v/m*100}%"></em></i><b>${v}</b>`}).join('')}</div>`:''};
+  cijferT=`Dienstruil in cijfers (${dt(vandaag()).toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'})})\n\n${n.leden} collega's doen mee\n${n.roosters} roosters ingelezen\n${t('dienst')} diensten aangeboden, ${n.diensten} staan nu open\n${t('match')+t('bijna')} matches gevonden\n${t('voorstel')} voorstellen gedaan\n${t('ruil')} ruilen rond, ${t('geregeld')} geregeld met de planning`;
+  blad('Cijfers',`<div class="vak"><div class="cijfers">${T(n.leden,"collega's",deze('aangemeld'))}${T(n.roosters,'roosters ingelezen',`<small>${proc(n.roosters,n.leden)} van de collega's</small>`)}${T(t('match')+t('bijna'),'matches gevonden',`<small>${t('match')} exact, ${t('bijna')} bijna</small>`)}${T(t('ruil'),'ruilen rond',`<small>${t('geregeld')} geregeld met planning</small>`)}${T(t('dienst'),'diensten aangeboden',`<small>${n.diensten} staan nu open</small>`)}${T(t('voorstel'),'voorstellen gedaan',`<small>${n.voorstellen} wachten op antwoord</small>`)}</div>
+   <p class="zacht">${n.aanbieders} van de ${n.leden} collega's bieden nu iets aan. Er ${n.matches===1?'is nu 1 match':'zijn nu '+n.matches+' matches'} tussen de openstaande diensten.${t('afgeblazen')?` ${t('afgeblazen')} ${t('afgeblazen')===1?'ruil ging':'ruilen gingen'} toch niet door.`:''}</p>
+   ${staaf('aangemeld','Nieuwe collega\'s per week')}${staaf('rooster','Roosters per week')}${staaf('dienst','Diensten per week')}${staaf('ruil','Ruilen rond per week')}
+   <p class="klein zacht">Een ruil is rond als beide collega's ja zeggen. ${c.sinds?`Geteld sinds ${h(lang(c.sinds))}. `:''}Er staan geen namen in deze cijfers.</p><button class="knop" data-a="cijferkopie">Kopieer als bericht</button></div>`)}
 let kopieF=null;
 async function kopieBlad(){
   const[r,k]=[await api('beheer'),await api('beheer_kopie')];kopieF=new File([JSON.stringify(k)],'Dienstruil reservekopie '+vandaag()+'.txt',{type:'text/plain'});
@@ -735,7 +771,57 @@ async function pdfdeel(){
 const STAPPEN=['*Aanbieden*: kies de dienst of vrije dag die je wilt ruilen en wat je ervoor terug wilt.','*Dag vrij nodig?* Kies bij Aanbieden voor Dag vrij vragen en tik aan wanneer jij zelf kunt werken.','*Overzicht*: bekijk alle diensten. Tik er een aan en zeg wat jij ervoor hebt.','MATCH','Zegt je collega ja? Regel de ruil dan samen met de planning.'];
 /* Staat het mailen uit, dan belooft de app geen mail. */
 const stappen=()=>STAPPEN.map(t=>t.replace('MATCH',S.mail?'Past jouw dienst bij die van een collega? Dan krijg je een mail.':'*Mijn ruil*: kijk of er een match is.'));
-function uitleg(){blad('Zo werkt het',`<div class="vak"><ol class="wensen" style="gap:14px">${stappen().map(t=>`<li><span style="font-weight:400">${h(t).replace(/&#42;(.+?)&#42;|\*(.+?)\*/g,'<b>$1$2</b>')}</span></li>`).join('')}</ol><div class="ruil" style="margin:0"><h3>Een experiment van een collega</h3><p>Ik heb Dienstruil in mijn vrije tijd gemaakt, met de beste bedoelingen: minder losse papiertjes en vaker een dienst die bij je past. Het is geen officiële app van het werk en er kan nog iets misgaan. Een ruil telt pas als de planning akkoord is.</p><p>Werkt er iets niet of heb je een idee? Laat het me weten. Groet, Raimond</p></div><button class="knop p" data-a="dicht">Begrepen</button></div>`)}
+/* ---------- Hulp ----------
+   Alles wat de app kan, met zoekvenster. Verandert er iets aan de app, pas dan hier de tekst aan.
+   a: de knoppen (data-a) die het onderwerp uitlegt. De test keurt af als een knop in geen enkel onderwerp staat.
+   z: andere woorden waar iemand op zou zoeken. */
+function hulpLijst(){
+  const b=S.ik?.beheerder,r=S.rooster!==false,li=l=>`<ol class="hl">${l.map(x=>`<li>${x}</li>`).join('')}</ol>`;
+  return[
+  {t:'In het kort',z:'uitleg begin hoe werkt het starten',a:'uitleg',h:li(stappen().map(x=>h(x).replace(/&#42;(.+?)&#42;|\*(.+?)\*/g,'<b>$1$2</b>')))},
+  {t:'Een dienst aanbieden',z:'plaatsen ruilen kwijt weggeven invoeren toevoegen anders eigen dienst staat er niet bij keus wens',a:'nieuw wensbij',k:S.ik&&['Dienst aanbieden','nieuw'],h:li(['Tik onderaan op <b>Aanbieden</b>.','Kies de dag en je dienst. Staat je dienst er niet bij? Kies dan "Staat er niet bij" en vul de naam en tijden in.','Kies wat je ervoor terug wilt. Je kunt een 1e, 2e en 3e keus opgeven.','Tik op de rode knop <b>Aanbieden</b>.'])+'<p>Je kunt ook je dienst weggeven zonder iets terug te werken: kies "Vrij op deze dag" en dan "Niet, ik geef de dienst weg".</p>'},
+  {t:'Een dag vrij vragen',z:'vrije dag verlof vrij willen iemand die voor mij werkt overnemen bruiloft dagen kiezen',a:'vrijvraag vhoe vdag vmaand',k:S.ik&&['Dag vrij vragen','vrijvraag'],h:li(['Tik op <b>Aanbieden</b> en dan op <b>Dag vrij vragen</b>.','Kies de dag die je vrij wilt en de dienst die je dan hebt.','Tik in de kalender op de dagen waarop jij zelf wel kunt werken. Hoogstens 14. Hoe meer dagen, hoe meer kans.','Tik op <b>Vraag het mijn collega\'s</b>.'])+'<p>Je vraag verschijnt in het rooster van collega\'s die dan vrij zijn en met jou kunnen ruilen. Jij ziet niet wie dat zijn. Pas als iemand een voorstel doet, krijg je bericht.</p>'},
+  {t:'Een vrije dag aanbieden',z:'ik kan werken extra dienst beschikbaar bijwerken vrij tegen vrij ruilvrij',a:'ruilvrij',h:'<p>Ben je vrij en wil je juist werken? Kies bij <b>Aanbieden</b> de dag en dan "Vrije dag (ik kan dan werken)". Daarna kies je op welke andere dag je zelf vrij wilt zijn, of dat je gewoon een dienst extra wilt werken.</p>'},
+  {t:'Een dienst wijzigen of verwijderen',z:'aanpassen weghalen fout gemaakt veranderen annuleren delen',a:'eigen wijzig weg wegja',h:li(['Tik op <b>Mijn ruil</b> en dan op je dienst.','Kies <b>Wijzigen</b> of <b>Verwijderen</b>.'])+'<p>Lopende voorstellen op die dienst vervallen dan. Je collega krijgt daar bericht van. Is je dienst buiten Dienstruil om geruild? Verwijder hem dan ook. Met <b>Deel in WhatsApp</b> zet je je dienst in een gesprek.</p>'},
+  {t:'Diensten van collega\'s zoeken',z:'overzicht lijst kalender filter stalling soort dag maand vinden',a:'lijst kal maand kdag passend mijnstal dagweg',h:`<p>Tik op <b>Overzicht</b>. Je ziet alle aangeboden diensten als <b>Lijst</b> of als <b>Kalender</b>. Filteren kan op soort dienst, op dag, op <b>Mijn stalling</b> en op wat bij je past.</p>${r?'<p>Heb je je rooster erin staan, dan kijkt "Past bij mijn rooster" naar je rooster en naar 11 uur rust. Zonder rooster kijkt "Past bij mijn diensten" alleen naar wat je zelf aanbiedt.</p>':''}`},
+  {t:'Bekijken en vegen',z:'swipen kaart kaarten overslaan terughalen links rechts tinder',a:'over terug opnieuw wil',h:'<p>Bij <b>Bekijken</b> zie je een dienst per keer. Veeg naar rechts of tik op <b>Ruilen</b> als je hem wilt. Veeg naar links of tik op <b>Overslaan</b> als je hem niet wilt. Per ongeluk overgeslagen? Tik op <b>Vorige terughalen</b>. Wat het best bij jou past, komt eerst.</p>'},
+  {t:'Wat is een match?',z:'bijna-match exact passen 1e keus geen match waarom',a:'match',h:'<p>Een <b>match</b> betekent dat jij wilt wat je collega aanbiedt, en andersom. Matches staan bij <b>Mijn ruil</b>. Een <b>bijna-match</b> lijkt erop: je zoekt bijvoorbeeld een V2 en het is een V1.</p><p>Nog geen match? Geef meer dan een keus op, kies "maakt niet uit welke", of zoek zelf bij <b>Overzicht</b>. Voorstellen mag altijd, ook zonder match.</p>'},
+  {t:'Een ruil voorstellen',z:'vragen reageren sturen opmerking intrekken',a:'stuur nee naarmijn rpas rstuur',h:li(['Tik op de dienst van je collega.','Kies wat jij ervoor geeft: iets wat je al aanbiedt, of vul een andere dienst in.','Zet er eventueel een opmerking bij en verstuur het.'])+'<p>Je collega ziet het bij Mijn ruil. Bedenk je je? Tik bij Mijn ruil op <b>Intrekken</b>.</p>'},
+  {t:'Antwoorden op een voorstel',z:'ja nee accepteren weigeren bedankt rood cijfer teller',a:'ja nee',h:'<p>Een rood cijfer bij <b>Mijn ruil</b> betekent dat er een voorstel voor je is. Kies <b>Ja, ruilen</b> of <b>Nee, bedankt</b>. Zeg je ja, dan vervalt alles wat jullie allebei die dag nog open hadden staan.</p>'},
+  {t:'De ruil regelen met de planning',z:'planning goedkeuring geregeld gaat niet door terugdraaien kopieer tekst rond',a:'kopieer st stja',h:li(['Zijn jullie het eens, dan staat de ruil bij Mijn ruil onder <b>Ruil rond</b>.','Tik op <b>Kopieer tekst voor de planning</b> en plak die in je bericht aan de planning.','Is de planning akkoord? Tik op <b>Is geregeld</b>. Anders op <b>Gaat niet door</b>.'])+`<p><b>Een ruil telt pas als de planning akkoord is.</b>${r?' Na "Is geregeld" past de app het rooster van jullie allebei aan.':''} Afgehandelde ruilen verdwijnen na drie dagen.</p>`},
+  ...(r?[{t:'Je rooster erin zetten',z:'uploaden inlezen pdf arp online afdruk bestand kiezen rooster toevoegen definitief pdef',a:'rooster rbewaar rnieuw rtip',k:S.ik&&['Naar je rooster','rooster'],h:li(['Open je rooster in <b>ARP Online</b> en tik rechtsboven op <b>Afdruk</b>. Je krijgt een PDF. Bewaar die op je telefoon.','Tik in Dienstruil onderaan op <b>Rooster</b>.','Tik op de rode knop en kies je PDF.','Kijk of de week klopt en tik op <b>Ja, bewaren</b>.'])+'<p>Is je rooster veranderd? Kies onderaan het rooster <b>Nieuw rooster inlezen</b>.</p>'},
+  {t:'De PDF lukt niet',z:'foto papier uitdraai niet vinden bestand fout verkeerd v2 pdef downloads zelf invullen handmatig',a:'rzelf rklaar rdag rzet',h:'<p><b>Staat de PDF in een mail of WhatsApp?</b> Open hem en bewaar hem eerst. Op een iPhone: het vierkantje met de pijl, dan "Bewaar in Bestanden". Op Android: downloaden, dan staat hij bij Downloads.</p><p><b>Verkeerd rooster?</b> Tik in ARP Online eerst op <b>Pdef</b> en dan op <b>Afdruk</b>.</p><p><b>Alleen op papier?</b> Een foto werkt niet. Kies "Liever zelf invullen, dag voor dag" en tik per dag je dienst aan.</p>'},
+  {t:'De bolletjes in je rooster',z:'groen grijs bolletje rondje cijfer kleur betekenis exacte match mogelijk',a:'ruitleg rdag rmaand',k:S.ik&&RO?.echt&&['Bekijk het voorbeeld','ruitleg'],h:'<p><em class="stip past"></em><b>Groen is een exacte match.</b> Een collega zoekt precies wat jij hebt en je houdt genoeg rust.</p><p><em class="stip kan"></em><b>Grijs betekent: match mogelijk.</b> Tik op de dag en kijk of het iets voor je is.</p><p>Geen bolletje? Dan biedt niemand die dag iets aan, of het kan niet, bijvoorbeeld door te weinig rust. Het cijfer is het aantal diensten.</p>'},
+  {t:'Werken met je rooster',z:'dag aanpassen niet ruilen klopt niet dienst veranderen aanbieden vanuit rooster vraagteken',a:'rdag raan rniet rzet',h:'<p>Tik op een dag in je rooster. Je kunt dan die dienst aanbieden, die dag vrij vragen of kiezen voor <b>Deze dag niet ruilen</b>. Klopt een dag niet? Tik op "Klopt deze dag niet?" en kies de goede dienst. Een vraagteken betekent dat je door een ruil werkt en nog moet kiezen welke dienst het is.</p>'},
+  {t:'Een wensrooster toevoegen',z:'wens gewenst voorkeur v2 dichter bij pijltje half weekend',a:'rwens rmeer raan',h:'<p>Heb je een rooster zoals je het liever had? Tik in ARP Online op <b>V2</b> en dan op <b>Afdruk</b>. Lees die PDF in bij <b>Wensrooster toevoegen</b>, onderaan je rooster. De app laat dan zien waar je rooster anders is en welke ruil je dichter bij je wens brengt. Na het pijltje staat wat je wilde.</p>'},
+  {t:'Je rooster wissen',z:'verwijderen weg rooster',a:'rwis rwisja',h:'<p>Onderaan je rooster staat <b>Mijn rooster wissen</b>. Je rooster en wensrooster zijn dan weg. Wat je hebt aangeboden, blijft staan.</p>'}]:[]),
+  {t:'Mail van Dienstruil',z:'bericht melding notificatie uitzetten spam ongewenst vinkje geen mail',a:'',h:`<p>Je krijgt mail bij een match met iets wat jij aanbiedt, bij een voorstel en bij een ja of nee. Kijk ook bij ongewenste mail. Uitzetten kan onder <b>Profiel</b>.</p>${r?'<p>Wil een collega een dag vrij, dan krijg je daar <b>geen</b> mail over. Wil je dat wel? Zet dan het vinkje aan onder je rooster.</p>':''}`},
+  {t:'Een collega appen',z:'whatsapp telefoonnummer nummer bellen contact mobiel',a:'',h:'<p>Bij elke dienst van een collega staat een groene WhatsApp-knop met een bericht dat al klaarstaat. Je ziet alleen het nummer van wie dat goed vindt. Anders kies je in WhatsApp zelf je collega of de groep.</p><p>Mogen collega\'s jou direct appen? Zet dan onder <b>Profiel</b> het vakje aan.</p>'},
+  {t:'Wie ziet wat van mij?',z:'privacy gegevens mailadres telefoonnummer rooster veilig avg',a:'',h:`<p>Collega's zien je naam, je stalling en wat je aanbiedt. Je mailadres ziet niemand. Je nummer ziet alleen iemand met wie je een voorstel hebt lopen, tenzij je onder Profiel meer toestaat.</p>${r?'<p>Je rooster ziet geen enkele collega, en het staat ook niet bij de beheerder in de app. De PDF blijft op je telefoon. Dienstruil bewaart alleen de dagen en diensten.</p>':''}`},
+  {t:'Dienstruil op je scherm zetten',z:'beginscherm startscherm app installeren icoon pictogram link kwijt bewaren favoriet snelkoppeling dock',a:'bewaarapp bewaarniet installeer',k:bewaarKan()&&['Laat zien hoe','bewaarapp'],h:'<p>Dan hoef je de link niet meer te zoeken. Op een iPhone of iPad doe je dat met de deelknop en "Zet op beginscherm". Op Android met de drie puntjes en "Toevoegen aan startscherm". Op een iPhone, iPad of Mac log je daarna nog een keer in.</p>'},
+  {t:'Aanmelden en inloggen',z:'account registreren nieuw link werkt niet niet compleet groepsapp mailadres al aangemeld',a:'wissel',h:'<p>Tik op de link in de groepsapp. Vul de eerste keer je naam, mailadres, stalling en een zelfgekozen pincode in. Daarna log je in met je mailadres en pincode.</p><p><b>"Deze link werkt niet" of "niet compleet"?</b> Zoek in de groepsapp het nieuwste bericht en tik daar op de link. Typ hem niet over.</p>'},
+  {t:'Pincode vergeten of veranderen',z:'wachtwoord code geblokkeerd te vaak verkeerd nieuwe pin',a:'pinvergeten',h:'<p><b>Vergeten?</b> Kies bij het inloggen <b>Pincode vergeten?</b> Je krijgt een nieuwe pincode per mail. Die werkt een uur.</p><p><b>Veranderen?</b> Vul onder <b>Profiel</b> een nieuwe pincode in. Vijf keer verkeerd? Dan moet je een uur wachten, of een nieuwe pincode aanvragen.</p>'},
+  {t:'Je gegevens veranderen',z:'profiel naam stalling mailadres nummer uitloggen account verwijderen stoppen afmelden',a:'profiel uit accweg accwegja',k:S.ik&&['Naar je profiel','profiel'],h:'<p>Tik bovenaan op <b>Profiel</b>. Daar verander je je naam, mailadres, nummer, stalling en pincode. Onderaan kun je uitloggen of je account verwijderen. Dan zijn ook je diensten en je rooster weg.</p>'},
+  {t:'Diensten en tijden',z:'v1 v2 v3 g1 g2 d t l1 l2 l3 za zo weekend feestdag zondagsdienst begintijd eindtijd vroeg laat gebroken',a:'',h:`<div class="tijden">${Object.entries(CODES).map(([c,x])=>`<span><b>${c}</b> ${x[1]} – ${x[2]}</span>`).join('')}</div><p>In het weekend staat er Za of Zo achter. G1 is er dan niet. Op nieuwjaar, tweede paasdag, Hemelvaart, tweede pinksterdag en kerst geldt de zondagsdienst.</p>`},
+  {t:'Rusttijd tussen diensten',z:'11 uur rust arbeidstijden te weinig slapen',a:'',h:`<p>Tussen twee diensten hoort minstens 11 uur rust te zitten. ${r?'Heb je je rooster erin staan, dan let de app daarop. Zonder rooster':'De app'} kan hij dat niet controleren: hij laat dan wel zien hoe laat je dienst ervoor en erna mag zijn. De planning beslist altijd.</p>`.replace('De app kan hij','De app kan')},
+  {t:'Geen verbinding of een storing',z:'werkt niet offline kapot fout oude versie verversen niet bereikbaar laden',a:'',h:'<p>Is Dienstruil even niet bereikbaar, dan zie je de laatste lijst die op je telefoon stond. Aanbieden en ruilen kan zodra alles weer werkt. Ziet iets er vreemd uit? Sluit de pagina en open hem opnieuw, dan heb je de nieuwste versie.</p>'},
+  {t:'Over Dienstruil',z:'raimond experiment maker idee vraag contact officieel qbuzz',a:'dicht',h:'<p>Dit is een experiment van een collega. Ik heb Dienstruil in mijn vrije tijd gemaakt, met de beste bedoelingen: minder losse papiertjes en vaker een dienst die bij je past. Het is geen officiële app van het werk en er kan nog iets misgaan. Een ruil telt pas als de planning akkoord is.</p><p>Werkt er iets niet of heb je een idee? Laat het me weten. Groet, Raimond</p>'},
+  ...(b?[{t:'Beheer: de link delen',z:'groepsapp uitnodigen link ongeldig nieuwe link beheerder',a:'nodig nieuwelink nieuwelinkja',h:'<p>Onder Profiel, <b>Beheer</b>: <b>Kopieer uitleg en link voor de groepsapp</b>. Met <b>Oude link ongeldig maken</b> kan niemand zich meer met de oude link aanmelden. Deel daarna de nieuwe.</p>'},
+  {t:'Beheer: collega\'s helpen',z:'pincode geven collega verwijderen lid beheerder',a:'beheer collegas collega pin lidweg',h:'<p>Ga naar Profiel, <b>Beheer</b> en dan <b>Collega\'s</b>. Tik op een naam. Je kunt iemand een nieuwe pincode geven of een account verwijderen. Bij verwijderen moet je eerst de naam intypen, zodat het niet per ongeluk gaat.</p>'},
+  {t:'Beheer: overzicht delen als PDF',z:'pdf groepsapp lijst afdrukken bericht',a:'overzicht pdfdeel ovdeel ovkopie',h:'<p>Tik bij Overzicht op <b>Deel als PDF</b>. Je kunt de lijst als PDF delen, of als bericht met een link.</p>'},
+  {t:'Beheer: mailen instellen',z:'brevo sleutel testmail afzender',a:'mailblad mailplak',h:'<p>Onder Profiel, <b>Beheer</b>: <b>Mailen instellen</b>. Kopieer de sleutel in Brevo en plak hem hier. Je krijgt meteen een testmail. De sleutel verloopt na een jaar, of na 90 dagen zonder gebruik.</p>'},
+  {t:'Beheer: cijfers',z:'statistieken aantallen gebruikers roosters matches ruilen hoeveel',a:'cijfers cijferkopie',k:['Bekijk de cijfers','cijfers'],h:'<p>Onder Profiel, <b>Beheer</b>: <b>Cijfers</b>. Je ziet hoeveel collega\'s meedoen, hoeveel roosters er zijn ingelezen, hoeveel matches er zijn gevonden en hoeveel ruilen rond en geregeld zijn, ook per week. Er staan geen namen in.</p>'},
+  {t:'Beheer: reservekopie',z:'backup back-up herstellen terugzetten kopie',a:'kopie kopiemail kopiebewaar',h:'<p>Onder Profiel, <b>Beheer</b>: <b>Reservekopie</b>. Je kunt hem elke week laten mailen of nu bewaren. Er staan gegevens van collega\'s in, dus deel hem met niemand.</p>'},
+  {t:'Beheer: Mijn rooster open of dicht',z:'rooster verbergen openzetten iedereen',a:'rbeheer rbeheerja',h:'<p>Onder Profiel, <b>Beheer</b>: <b>Mijn rooster</b>. Zet je het dicht, dan zie alleen jij het nog. Wat collega\'s hebben ingevuld, blijft bewaard.</p>'}]:[])]}
+const plat=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/<[^>]+>/g,' ').replace(/[^a-z0-9]+/g,' ');
+/* Alle woorden moeten voorkomen. Een treffer in de titel staat bovenaan, dan de zoekwoorden, dan de tekst. */
+function hulpZoek(v){const w=plat(v).trim().split(' ').filter(Boolean),l=hulpLijst();if(!w.length)return l;
+  return l.map(o=>{const t=plat(o.t),z=plat(o.z),x=plat(o.h),p=w.map(q=>t.includes(q)?3:z.includes(q)?2:x.includes(q)?1:0);return{o,p:p.includes(0)?0:p.reduce((a,c)=>a+c,0)}}).filter(x=>x.p).sort((a,c)=>c.p-a.p).map(x=>x.o)}
+function hulpTeken(){const v=$('hulpzoek').value,l=hulpZoek(v),z=!!v.trim();
+  $('hulpaantal').textContent=z?l.length===1?'1 onderwerp gevonden':l.length?l.length+' onderwerpen gevonden':'':'';
+  $('hulplijst').innerHTML=l.map((o,i)=>`<details class="hulp" ${z&&(i===0||l.length<3)?'open':''}><summary>${h(o.t)}</summary><div class="vak">${o.h}${o.k?`<button class="knop" data-a="${o.k[1]}">${h(o.k[0])}</button>`:''}</div></details>`).join('')||'<p><b>Niets gevonden.</b> Probeer een ander woord, bijvoorbeeld "rooster", "vrij" of "pincode". Kom je er niet uit? Vraag het Raimond.</p>'}
+function uitleg(){const d=new Date(document.lastModified);
+  blad('Hulp',`<div class="vak"><label for="hulpzoek">Waar kunnen we je mee helpen?<input id="hulpzoek" type="search" placeholder="Zoek, bijvoorbeeld: pincode" autocomplete="off" enterkeyhint="search"></label><p id="hulpaantal" class="klein zacht" role="status"></p><div id="hulplijst"></div>${isNaN(d)?'':`<p class="klein zacht">Deze hulp hoort bij de versie van ${h(d.toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'}))}.</p>`}</div>`);hulpTeken()}
 async function mailblad(){
   if(!S.ik?.beheerder)return zeg('Alleen de beheerder kan dit instellen.');
   const r=await api('beheer');
@@ -745,14 +831,19 @@ async function mailOpslaan(k){
   if(k&&!k.startsWith('xkeysib-'))throw Error('Dit is niet de sleutel van Brevo. Kopieer hem eerst in Brevo en probeer het opnieuw. Hij begint met xkeysib.');
   await api('beheer_mail',{p_sleutel:k,p_afzender:$('m_van').value,p_site:url()});await laad();
   blad('Opgeslagen','<div class="vak"><p>Er is een testmail onderweg naar jouw mailadres. Kijk ook bij ongewenste mail.</p><button class="knop p" data-a="dicht">Klaar</button></div>')}
+/* Beheer staat los van het profiel, zodat er niets per ongeluk verandert */
+async function beheerBlad(){
+  const r=await api('beheer');
+  blad('Beheer',`<div class="vak"><button class="knop p" data-a="nodig">Kopieer uitleg en link voor de groepsapp</button><button class="knop" data-a="cijfers">Cijfers</button><button class="knop" data-a="collegas">Collega's (${r.leden.length})</button>
+   <h3 style="margin-top:10px">Instellingen</h3><button class="knop" data-a="kopie">Reservekopie (${r.kopieMailen?'elke week per mail':'nog niet automatisch'})</button><button class="knop" data-a="rbeheer">Mijn rooster (${S.roosterOpen?'voor iedereen':'nu alleen voor jou'})</button><button class="knop" data-a="mailblad">Mailen instellen (${r.mailAan?'staat aan':'staat nog uit'})</button><button class="knop" data-a="nieuwelink">Oude link ongeldig maken</button>
+   <p class="klein zacht">Je kunt hier rustig kijken. Bij alles wat iets verandert voor collega's, vraagt de app het eerst nog een keer.</p></div>`)}
+/* Eerst alleen namen. Pas na een tik op een naam zie je wat er kan. */
+async function collegaBlad(){
+  const r=await api('beheer'),l=r.leden.filter(x=>x.id!==S.ik.id);
+  blad(`${r.leden.length} collega's`,`<div class="vak"><p class="zacht">Tik op een naam als je iemand wilt helpen.</p><div class="lijst">${l.map(x=>`<button class="knop" style="justify-content:flex-start" data-a="collega" data-id="${h(x.id)}" data-n="${h(x.naam)}">${h(x.naam)}</button>`).join('')}</div><button class="link" data-a="beheer">Terug naar Beheer</button></div>`)}
+const collegaMenu=e=>blad(e.n,`<div class="vak"><button class="knop" data-a="pin" data-id="${h(e.id)}" data-n="${h(e.n)}">Nieuwe pincode geven</button><p class="klein zacht">Meestal niet nodig: je collega kan zelf kiezen voor "Pincode vergeten?" en krijgt dan een mail.</p><button class="knop" data-a="lidweg" data-id="${h(e.id)}" data-n="${h(e.n)}">Account verwijderen</button><p class="klein zacht">Je moet daarna eerst de naam intypen, dus er gaat niets per ongeluk weg.</p><button class="link" data-a="collegas">Terug naar de lijst</button></div>`);
 async function profiel(){
-  let b='';
-  if(S.ik.beheerder){const r=await api('beheer');b=`<h2 class="kop">Beheer</h2><div class="vak"><button class="knop p" data-a="nodig">Kopieer uitleg en link voor de groepsapp</button><button class="link klein" data-a="nieuwelink">Oude link ongeldig maken</button>
-   <button class="knop" data-a="mailblad">Mailen instellen (${r.mailAan?'staat aan':'staat nog uit'})</button>
-   <button class="knop" data-a="kopie">Reservekopie (${r.kopieMailen?'elke week per mail':'nog niet automatisch'})</button>
-   <button class="knop" data-a="rbeheer">Mijn rooster (${S.roosterOpen?'voor iedereen':'nu alleen voor jou'})</button>
-   <h3>${r.leden.length} collega's</h3><div class="lijst">${r.leden.map(l=>l.id===S.ik.id?'':`<div class="rij" style="align-items:center"><b style="flex:2">${h(l.naam)}</b><button class="keus" data-a="pin" data-id="${h(l.id)}" data-n="${h(l.naam)}">Pincode</button><button class="keus" data-a="lidweg" data-id="${h(l.id)}" data-n="${h(l.naam)}">Weg</button></div>`).join('')}</div></div>`}
-  blad('Profiel',`<form id="profielform"><label for="p_naam">Naam<input id="p_naam" maxlength="40" value="${h(S.ik.naam)}" required></label><label for="p_mail">Mailadres<input id="p_mail" type="email" value="${h(S.ik.email)}" required></label><label for="p_tel">Mobiel nummer (hoeft niet)<input id="p_tel" type="tel" value="${h(S.ik.telefoon)}"></label>${appVak('p_appen',S.ik.appen)}${stalVeld('p_stal',S.ik.stalling)}<label for="p_pin">Nieuwe pincode (hoeft niet)<input id="p_pin" type="password" inputmode="numeric" autocomplete="new-password"></label><label for="p_mailen" style="display:flex;align-items:center;gap:12px;min-height:44px"><input id="p_mailen" type="checkbox" style="width:24px;min-height:24px" ${S.ik.mailen?'checked':''}>Mail mij bij een match of voorstel</label><p class="fout" role="alert"></p><button class="knop p">Opslaan</button></form><div class="vak" style="margin-top:12px"><button class="knop" data-a="uit">Uitloggen</button>${S.ik.beheerder?'':'<button class="link klein" data-a="accweg">Mijn account en diensten verwijderen</button>'}</div>${b}`)}
+  blad('Profiel',`${bewaarKan()?`<button class="knop" style="margin-bottom:18px" data-a="bewaarapp">Zet Dienstruil op het scherm van je ${toestel().naam}</button>`:''}<form id="profielform"><label for="p_naam">Naam<input id="p_naam" maxlength="40" value="${h(S.ik.naam)}" required></label><label for="p_mail">Mailadres<input id="p_mail" type="email" value="${h(S.ik.email)}" required></label><label for="p_tel">Mobiel nummer (hoeft niet)<input id="p_tel" type="tel" value="${h(S.ik.telefoon)}"></label>${appVak('p_appen',S.ik.appen)}${stalVeld('p_stal',S.ik.stalling)}<label for="p_pin">Nieuwe pincode (hoeft niet)<input id="p_pin" type="password" inputmode="numeric" autocomplete="new-password"></label><label for="p_mailen" style="display:flex;align-items:center;gap:12px;min-height:44px"><input id="p_mailen" type="checkbox" style="width:24px;min-height:24px" ${S.ik.mailen?'checked':''}>Mail mij bij een match of voorstel</label><p class="fout" role="alert"></p><button class="knop p">Opslaan</button></form><div class="vak" style="margin-top:12px"><button class="knop" data-a="uit">Uitloggen</button>${S.ik.beheerder?'':'<button class="link klein" data-a="accweg">Mijn account en diensten verwijderen</button>'}${S.ik.beheerder?'<button class="knop" data-a="beheer">Beheer</button>':''}</div>`)}
 const vraag=(t,uitleg,knop,a,data='')=>blad(t,`<div class="vak"><p>${uitleg}</p><div class="rij"><button class="knop" data-a="dicht">Annuleren</button><button class="knop p" data-a="${a}" ${data}>${knop}</button></div></div>`);
 async function kopieer(t,klaar){try{await navigator.clipboard.writeText(t);zeg(klaar)}catch{blad('Kopieer deze tekst',`<textarea id="kopie" rows="9" readonly>${h(t)}</textarea>`);$('kopie').select()}}
 
@@ -777,6 +868,8 @@ const A={
   async rooster(){dicht();S.tab='rooster';bewaar.set('roostertip',1);teken();scrollTo(0,0);if(S.rooster)await haalRooster();if(RO?.echt&&S.tab==='rooster'&&!$('blad').open&&!bewaar.get('roosteruitleg'))roosterUitleg()},ruitleg:()=>roosterUitleg(),rdag:e=>roosterDag(e.d),rmaand(e){rMaand=e.m;teken()},rmeer(){rMeer=!rMeer;teken()},
   vrijvraag:e=>vrijVraag(e.d||''),vhoe(e){VV.hoe=e.h;vrijDagen()},vmaand(e){VV.maand=e.m;vrijDagen()},
   vdag(e){if(!VV.dagen.delete(e.d)){if(VV.dagen.size>=14)return zeg('Je kunt hoogstens 14 dagen kiezen.');VV.dagen.add(e.d)}vrijDagen();$('v_kal').querySelector(`[data-d="${e.d}"]`)?.focus()},
+  bewaarapp:()=>bewaarBlad(),bewaarniet(){bewaar.set('bewaarniet',1);teken();zeg('Je vindt dit later terug onder Profiel')},
+  async installeer(){const i=installeer;if(!i)return bewaarBlad();installeer=null;dicht();await i.prompt()},
   rtip(){bewaar.set('roostertip',1);teken()},rpas:e=>roosterPast(e.id,e.d),
   raan(e){dicht();formulier(roosterAanbod(e.d))},
   rniet(e){const n=new Set(RO.niet);n.has(e.d)?n.delete(e.d):n.add(e.d);RO.niet=[...n].sort();bewaarRooster();teken();roosterDag(e.d)},
@@ -787,17 +880,18 @@ const A={
   rwis:()=>vraag('Rooster wissen?','Je rooster en je wensrooster worden gewist. Je aangeboden diensten blijven staan.','Wissen','rwisja'),
   async rwisja(){RO={lid:S.ik.id,echt:null,wens:null,niet:[],mailen:false};await bewaarRooster(true);dicht();teken()},
   async rstuur(e){const a=doel=S.aanbod.find(x=>x.id===e.id);if(!a)return zeg('Deze dienst is net weg.');if(!e.d)return stuur('');const d=e.d===a.datum&&vrij(a)||e.d!==a.datum&&!vrij(a)||e.d===a.datum?dienstOp(e.d):vrijOp(e.d);const r=await api('plaatsen',{p_dienst:{...d,wensen:[],opmerking:'',openbaar:false}});await stuur(r.id)},
+  cijfers:()=>cijferBlad(),cijferkopie:()=>kopieer(cijferT,'Gekopieerd. Je kunt het nu plakken.'),
   kopie:()=>kopieBlad(),async kopiebewaar(){await deelBestand(kopieF,'De kopie is opgeslagen bij je downloads.')},
   async kopiemail(e){const aan=e.aan==='1';await api('beheer_kopie_mail',{p_aan:aan});await kopieBlad();zeg(aan?'De eerste kopie is onderweg naar je mail':'Er gaat geen kopie meer per mail')},
   rbeheer:()=>vraag(S.roosterOpen?'Mijn rooster weer verbergen?':'Mijn rooster voor iedereen openzetten?',S.roosterOpen?'Alleen jij ziet Mijn rooster dan nog. Wat collega\'s hebben ingevuld, blijft bewaard.':'Alle collega\'s zien dan bij Mijn ruil dat ze hun rooster kunnen inlezen. Je kunt dit altijd weer uitzetten.',S.roosterOpen?'Verbergen':'Openzetten','rbeheerja'),
-  async rbeheerja(){await api('beheer_rooster',{p_aan:!S.roosterOpen});await laad();await profiel()},
+  async rbeheerja(){await api('beheer_rooster',{p_aan:!S.roosterOpen});await laad();await beheerBlad()},beheer:()=>beheerBlad(),collegas:()=>collegaBlad(),collega:e=>collegaMenu(e),
   weg:e=>vraag('Dienst verwijderen?','De dienst gaat uit de lijst en lopende voorstellen vervallen.','Verwijderen','wegja',`data-id="${h(e.id)}"`),
   async wegja(e){await api('verwijderen',{p_id:e.id});dicht();await laad()},
   async uit(){await api('uitloggen');token=null;bewaar.set('laatst',null);RO=null;bewaar.set('token',null);S.ik=null;S.inlog=true;vorig='';dicht();teken()},
   accweg:()=>vraag('Account verwijderen?','Je naam, nummer, diensten en voorstellen worden gewist. Dit kun je niet terugdraaien.','Verwijderen','accwegja'),
   async accwegja(){await api('account_weg');token=null;bewaar.set('laatst',null);RO=null;bewaar.set('token',null);S.ik=null;vorig='';dicht();teken()},
   nieuwelink:()=>vraag('Nieuwe link maken?','Met de oude link kan niemand zich meer aanmelden. Wie al een account heeft, merkt er niets van. Deel daarna de nieuwe link.','Nieuwe link','nieuwelinkja'),
-  async nieuwelinkja(){await api('beheer_code',{p_code:[...crypto.getRandomValues(new Uint8Array(5))].map(x=>x.toString(16).padStart(2,'0')).join('')});await laad();await profiel();zeg('De nieuwe link is klaar')},
+  async nieuwelinkja(){await api('beheer_code',{p_code:[...crypto.getRandomValues(new Uint8Array(5))].map(x=>x.toString(16).padStart(2,'0')).join('')});await laad();await beheerBlad();zeg('De nieuwe link is klaar')},
   nodig(){return kopieer(`Hoi collega's,
 
 Het nieuwe rooster is voor veel van ons anders uitgepakt dan gehoopt. Er wordt dus volop geruild, en met al die losse papiertjes raakt iedereen het overzicht kwijt.
@@ -816,9 +910,8 @@ Dit is een experiment. Ik heb het met de beste bedoelingen gemaakt, maar het is 
 
 Groet,
 ${DEMO?'Raimond':S.ik.naam}`,'Gekopieerd. Plak hem in de groepsapp.')},
-  pin:e=>blad('Nieuwe pincode',`<form id="pinform" data-id="${h(e.id)}"><label for="n_pin">Tijdelijke pincode voor ${h(e.n)}<input id="n_pin" inputmode="numeric" autocomplete="off" required></label><p class="fout" role="alert"></p><button class="knop p">Opslaan</button></form>`),
-  lidweg:e=>vraag(e.n+' verwijderen?','Het account en alle diensten van deze collega worden gewist. Dit kun je niet terugdraaien.','Verwijderen','lidwegja',`data-id="${h(e.id)}"`),
-  async lidwegja(e){await api('beheer_lid_weg',{p_lid:e.id});await laad();await profiel()}
+  pin:e=>blad('Nieuwe pincode',`<form id="pinform" data-id="${h(e.id)}" data-n="${h(e.n)}"><p>De oude pincode van <b>${h(e.n)}</b> werkt daarna niet meer, en ${h(e.n)} moet overal opnieuw inloggen. Geef de nieuwe pincode zelf door.</p><label for="n_pin">Tijdelijke pincode voor ${h(e.n)}<input id="n_pin" inputmode="numeric" autocomplete="off" required></label><p class="fout" role="alert"></p><button class="knop p">Pincode vervangen</button><button type="button" class="knop" data-a="collegas">Annuleren</button></form>`),
+  lidweg:e=>blad(e.n+' verwijderen?',`<form id="lidform" data-id="${h(e.id)}" data-n="${h(e.n)}"><p>Het account, de diensten en het rooster van <b>${h(e.n)}</b> worden gewist. <b>Dit kun je niet terugdraaien.</b></p><label for="l_naam">Typ de naam om door te gaan: ${h(e.n)}<input id="l_naam" autocomplete="off" required></label><p class="fout" role="alert"></p><button type="button" class="knop p" data-a="collegas">Annuleren</button><button class="knop">Definitief verwijderen</button></form>`)
 };
 document.addEventListener('click',async ev=>{
   const t=ev.target.closest('[data-tab]');if(t){if(t.dataset.tab==='rooster')return A.rooster().catch(e=>zeg(e.message));S.tab=t.dataset.tab;teken();scrollTo(0,0);if(!DEMO)laad().catch(()=>{});return}
@@ -837,13 +930,14 @@ document.addEventListener('submit',async ev=>{
   try{
     for(const[v,t]of[['appen','mobiel'],['p_appen','p_tel']])if(f.contains($(v))&&$(v).checked&&!$(t).value.trim())throw Error('Vul je mobiele nummer in, of zet het vakje voor appen uit.');
     if(f.id==='inlogform'){const r=S.inlog?await api('inloggen',{p_email:$('mail').value,p_pin:$('pin').value}):await api('aanmelden',{p_naam:$('naam').value,p_email:$('mail').value,p_telefoon:$('mobiel').value,p_stalling:leesStal('stal'),p_pin:$('pin').value,p_groepscode:linkCode||uitnodiging()||bewaar.get('code')||'',p_appen:$('appen').checked});
-      begin=true;token=r.token;if(!DEMO)bewaar.set('token',token);vorig='';if(uitnodiging())S.tab='alle';if(location.hash)history.replaceState(null,'',location.pathname);await laad()}
+      begin=true;token=r.token;if(!DEMO)bewaar.set('token',token);vorig='';if(uitnodiging())S.tab='alle';if(location.hash)history.replaceState(null,'',location.pathname);await laad();scrollTo(0,0)}
     if(f.id==='dienstform'){const v=leesDienst(),wensen=leesWensen();if(!wensen.length)throw Error('Kies bij 1e keus wat je terug wilt.');if(wensen.some(w=>w.wanneer==='dag'&&w.dag===v.datum))throw Error(vrij(v)?'Kies een andere datum dan de vrije dag die je aanbiedt.':'Je wilt vrij op die datum. Kies een andere datum om te werken.');
       const r=await api('plaatsen',{p_dienst:{...v,id:W.id,wensen,openbaar:true,opmerking:$('f_opm').value.trim()}});await laad();eigen(r.id);zeg('Je dienst staat erin.')}
     if(f.id==='vrijform')await vrijStuur();
     if(f.id==='geefform'){const d=leesDienst();if(!paarKan(doel,d))throw Error(vrij(doel)&&vrij(d)?'Jullie zijn dan allebei vrij. Kies een andere dag.':'Een vrije dag ruil je met een dienst op dezelfde dag.');const r=await api('plaatsen',{p_dienst:{...d,wensen:[],opmerking:'',openbaar:false}});await stuur(r.id)}
     if(f.id==='profielform'){await api('profiel',{p_naam:$('p_naam').value,p_email:$('p_mail').value,p_telefoon:$('p_tel').value,p_stalling:leesStal('p_stal'),p_mailen:$('p_mailen').checked,p_pin:$('p_pin').value,p_appen:$('p_appen').checked});await laad();dicht();zeg('Opgeslagen')}
     if(f.id==='mailform')await mailOpslaan($('m_sleutel').value.trim());
+    if(f.id==='lidform'){if(plat($('l_naam').value).trim()!==plat(f.dataset.n).trim())throw Error('De naam klopt niet. Er is niets verwijderd.');await api('beheer_lid_weg',{p_lid:f.dataset.id});await laad();await collegaBlad();zeg(f.dataset.n+' is verwijderd')}
     if(f.id==='pinform'){await api('beheer_pin',{p_lid:f.dataset.id,p_pin:$('n_pin').value});dicht();zeg('Pincode opgeslagen')}
   }catch(e){fout.textContent=e.message;if(f.id==='inlogform'&&!S.inlog&&e.message.startsWith('Open de link'))linkCheck()}finally{k.disabled=false}
 });
@@ -858,7 +952,10 @@ if(!DEMO&&'serviceWorker'in navigator)navigator.serviceWorker.register('nood.js'
 if(!DEMO){setInterval(ververs,30000);document.addEventListener('visibilitychange',ververs)}
 /* De link met #mail opent meteen het scherm voor de sleutel */
 const naarMail=()=>{if(location.hash==='#mail'&&S.ik){history.replaceState(null,'',location.pathname);adres();mailblad().catch(e=>zeg(e.message))}};
+document.addEventListener('input',e=>{if(e.target.id==='hulpzoek')hulpTeken()});
 addEventListener('hashchange',()=>{if(uitnodiging()&&!S.ik){S.inlog=linkFout=false;$('main').innerHTML=inlogScherm();linkCheck()}naarMail()});
+/* Vanaf het beginscherm heeft iemand al een account: meteen inloggen */
+if(!DEMO&&!token&&alsApp()&&!uitnodiging())S.inlog=true;
 if(!token)linkCheck();
 laad().then(naarMail).catch(e=>{if(!S.ik&&token&&!noodstand())$('main').innerHTML=`<div class="leeg"><h2>${h(e.message)}</h2><button class="knop p" onclick="location.reload()">Opnieuw proberen</button></div>`});
 }
