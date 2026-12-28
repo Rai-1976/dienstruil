@@ -9,26 +9,35 @@ const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateS
 await p.goto('http://localhost:8125/');await w(600);
 if(await p.locator('#inlogform').count()){await p.fill('#naam','Test');await p.fill('#mail','t@x.nl');await p.selectOption('#stal','Koningsweg');await p.fill('#pin','1234');await p.tap('form .knop.p');await w(500)}
 // zonder rooster
+await ev(()=>{S.rooster=true});
 await p.tap('nav [data-a=nieuw]');await p.tap('#blad [data-a=vrijvraag]');await p.fill('#f_datum',day(40));await p.selectOption('#f_dienst','V3');
-T('geen tips zonder rooster',await p.locator('#v_tips').count()===0);T('uitleg',(await dt()).includes('Kies minstens 2 dagen'));
-const kies=async d=>{for(let i=0;i<3&&!(await p.locator(`.vkal [data-d="${d}"]`).count());i++)await p.locator('[data-a=vmaand]').last().tap();await p.tap(`.vkal [data-d="${d}"]`)};
+T('tip rooster inlezen',await p.locator('#v_rtip').count()===1);T('twaalf maanden',await p.locator('.vkal').count()===12);await p.screenshot({path:'b1.png'});T('knop onder laatste maand',await p.evaluate(()=>document.querySelector('#vrijform .knop.p').getBoundingClientRect().top>[...document.querySelectorAll('.vkal')].pop().getBoundingClientRect().bottom));
+const kies=async d=>p.tap(`.vkal [data-d="${d}"]`);
 await kies(day(41));T('nog 1',(await dt()).includes('Kies er nog 1'),await dt());await p.tap('#vrijform .knop.p');await w();T('een dag geweigerd',(await dt()).includes('Kies minstens 2 dagen waarop'));
 await kies(day(42));T('teller weg',!(await dt()).includes('Kies er nog'));await p.screenshot({path:'a1.png'});await p.tap('#vrijform .knop.p');await w();T('twee dagen geplaatst',(await dt()).includes('Jouw eigen dienst'),await dt());
 await p.tap('#blad [data-a=wijzig]');T('wijzigen',(await dt()).includes('Wijzigen')&&(await dt()).includes('2 dagen gekozen'));await p.tap('#blad .dkop [data-a=dicht]');
+await ev(()=>{RO={echt:null,wens:null,niet:[]};eigen(mijn().find(a=>!matches(a).length).id)});await w();T('roostertip bij geen match',await p.locator('#e_rtip').count()===1);await p.screenshot({path:'c1.png'});await p.tap('#blad .dkop [data-a=dicht]');
 // alles / weggeven
 for(const h of['alles','geen']){await p.tap('nav [data-a=nieuw]');await p.tap('#blad [data-a=vrijvraag]');await p.fill('#f_datum',day(h==='alles'?50:52));await p.selectOption('#f_dienst','V3');await p.tap(`[data-h=${h}]`);await p.tap('#vrijform .knop.p');await w();T(h+' mag',(await dt()).includes('Jouw eigen dienst'),await dt());await p.tap('#blad .dkop [data-a=dicht]')}
 // gewone formulier met een dag
 await p.tap('nav [data-a=nieuw]');await p.fill('#f_datum',day(60));await p.selectOption('#f_dienst','L1');await p.selectOption('#w_k_0','vrij');await p.selectOption('#w_wanneer_0','dag');await p.fill('#w_dag_0',day(62));await p.fill('#f_opm','Feest');await p.tap('#dienstform .knop.p');await w();
-let t=await dt();T('door naar kalender',t.includes('Dag vrij vragen')&&t.includes('Kies nog een dag')&&t.includes('1 dag gekozen'),t);T('ingevuld',await p.inputValue('#f_datum')===day(60)&&await p.inputValue('#f_dienst')==='L1'&&await p.inputValue('#f_opm')==='Feest');await p.screenshot({path:'a2.png'});
-await kies(day(63));await p.tap('#vrijform .knop.p');await w();T('daarna geplaatst',(await dt()).includes('Jouw eigen dienst'),await dt());await p.tap('#blad .dkop [data-a=dicht]');
+let t=await dt();T('door naar kalender',t.includes('Dag vrij vragen')&&t.includes('dagen gekozen'),t);T('ingevuld',await p.inputValue('#f_datum')===day(60)&&await p.inputValue('#f_dienst')==='L1'&&await p.inputValue('#f_opm')==='Feest');await p.screenshot({path:'a2.png'});
+T('vorige keuze klaar',(await p.locator('.gekozen').count())===3);await kies(day(63));await p.tap('#vrijform .knop.p');await w();T('daarna geplaatst',(await dt()).includes('Jouw eigen dienst'),await dt());await p.tap('#blad .dkop [data-a=dicht]');
 // week of dienst blijft gewoon werken
 await p.tap('nav [data-a=nieuw]');await p.fill('#f_datum',day(70));await p.selectOption('#f_dienst','L1');await p.selectOption('#w_k_0','vrij');await p.tap('#dienstform .knop.p');await w();T('hele week mag',(await dt()).includes('Jouw eigen dienst'));await p.tap('#blad .dkop [data-a=dicht]');
 // met rooster
 await ev(()=>{const d={},c=['V1','V1','VRIJ','L1','L1','VRIJ','VRIJ','D','D','VRIJ','V2','V2','V2','VRIJ'];for(let i=0;i<90;i++)d[plus(vandaag(),i)]=c[i%14];RO={echt:{dagen:d,tijden:{}},wens:null,niet:[plus(vandaag(),33)],max:null,weg:null,extra:true};vrijVraag(plus(vandaag(),31))});await w();
-t=await p.locator('#v_tips button').evaluateAll(l=>l.map(x=>x.dataset.d));const off=t.map(d=>Math.round((new Date(d)-new Date(day(0)))/864e5));console.log('tips dag',off);
-T('zes tips',t.length===6);T('alleen vrij',off.every(o=>[2,5,6,9,13].includes(o%14)),off);T('niet-ruilen telt',!off.includes(33));
-T('rust echt genoeg',await ev(l=>l.every(n=>Object.entries(CODES).some(([c,x])=>bestaat(c,n)&&rustOk(met({[plus(vandaag(),31)]:null,[n]:{van:x[1],tot:x[2]}}),n))),t));
-await p.locator('#v_tips button').nth(0).tap();await p.locator('#v_tips button').nth(1).tap();T('twee tips gekozen',(await dt()).includes('2 dagen gekozen')&&await p.locator('#v_tips [aria-pressed=true]').count()===2);
-await p.locator('#v_kal').scrollIntoViewIfNeeded();await p.screenshot({path:'a3.png'});await p.selectOption('#v_dienst','laat');await w();const t2=await p.locator('#v_tips button').evaluateAll(l=>l.map(x=>x.dataset.d));T('andere dienst rekent opnieuw',await ev(l=>l.every(n=>['L1','L2','L3'].some(c=>rustOk(met({[plus(vandaag(),31)]:null,[n]:{van:CODES[c][1],tot:CODES[c][2]}}),n))),t2),t2.join());
-T('breedte',await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await p.tap('#vrijform .knop.p');await w();T('met rooster geplaatst',(await dt()).includes('Jouw eigen dienst'),await dt());
+
+const dagen=()=>p.locator('.vkal button:not([disabled])').evaluateAll(l=>l.map(x=>x.dataset.d));const kan=await dagen();
+T('geen roostertip met rooster',await p.locator('#v_rtip').count()===0);T('alleen vrije dagen te kiezen',await ev(l=>l.length>20&&l.every(d=>!codeOp(d)||isVrij(codeOp(d)))&&!l.some(d=>dienstOp(d)),kan));
+T('rust klopt',await ev(l=>l.every(n=>Object.entries(CODES).some(([c,x])=>bestaat(c,n)&&rustOk(met({[plus(vandaag(),31)]:null,[n]:{van:x[1],tot:x[2]}}),n))),kan));
+T('alleen roostermaanden',await p.locator('.vkal').count()>=3&&await p.locator('.vkal').count()<=5);
+const n0=await p.locator('.gekozen').count();const k=p.locator('[data-a=vheel]').nth(1);await k.scrollIntoViewIfNeeded();const y1=(await k.boundingBox()).y;await k.tap();const y2=(await k.boundingBox()).y;T('scherm verspringt niet',Math.abs(y1-y2)<3,y1+' '+y2);T('hele maand',await p.locator('.gekozen').count()>n0+5&&(await k.innerText()).includes('leeg'));await p.screenshot({path:'b2.png'});
+for(const x of await p.locator('[data-a=vheel]').all())if(!(await x.innerText()).includes('leeg'))await x.tap();const alle=await p.locator('.gekozen').count();
+await p.locator('#v_tel').scrollIntoViewIfNeeded();await p.screenshot({path:'b3.png'});await p.selectOption('#v_dienst','laat');await w();const l2=await dagen();T('late dienst: rust klopt',l2.length<kan.length&&await ev(l=>l.every(n=>['L1','L2','L3'].some(c=>rustOk(met({[plus(vandaag(),31)]:null,[n]:{van:CODES[c][1],tot:CODES[c][2]}}),n))),l2),kan.length+' '+l2.length);await p.selectOption('#v_dienst','*');await w();
+for(const x of await p.locator('[data-a=vheel]').all())if(!(await x.innerText()).includes('leeg'))await x.tap();await p.selectOption('#f_dienst','V2').catch(()=>{});
+await p.tap('#vrijform .knop.p');await w();t=await dt();T('geplaatst met korte tekst',t.includes('Jouw eigen dienst')&&/een van \d+ dagen tussen/.test(t),t);await p.tap('summary');await p.screenshot({path:'b4.png'});T('alle dagen te zien',(await dt()).includes('op een van deze dagen'));
+await p.tap('#blad [data-a=wijzig]');T('wijzigen houdt dagen',await p.locator('.gekozen').count()===alle,alle);await p.tap('#blad .dkop [data-a=dicht]');
+await p.evaluate(()=>0);await ev(()=>vrijVraag(plus(vandaag(),45)));await w();T('volgende keer staat klaar',(await dt()).includes('Je keuze van vorige keer')&&await p.locator('.gekozen').count()>=alle-2);T('breedte',await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+await ev(()=>{RO={echt:{dagen:{[vandaag()]:'V1'},tijden:{}},wens:null,niet:[],lid:S.ik.id};eigen(mijn().find(a=>!matches(a).length).id)});await w();T('geen tip met rooster',await p.locator('#e_rtip').count()===0);
 console.log('GOED',g,'FOUT',f);process.exit()
