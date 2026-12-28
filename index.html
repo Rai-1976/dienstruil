@@ -136,7 +136,7 @@ dialog::backdrop{background:rgb(0 0 0/.55)}
 .staven{display:grid;grid-template-columns:62px minmax(0,1fr) 34px;gap:6px 10px;align-items:center;font-size:14px}.staven i{background:var(--vlak);border-radius:6px;height:18px;overflow:hidden}.staven em{display:block;height:100%;background:var(--rood);border-radius:6px}.staven b{text-align:right}
 .codes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.codes .keus{padding:4px 2px;min-height:50px}
 .stap{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:14px}.stap li{counter-increment:s;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;font-size:17px}.stap li::before{content:counter(s);background:var(--ink);color:var(--bg);border-radius:18px;height:36px;line-height:38px;text-align:center;font-weight:900}
-.nieuw{border:2px solid var(--ok);border-radius:18px;padding:14px;display:grid;gap:10px;margin:4px 0 14px}
+.ruil.doel{outline:3px solid var(--ok);outline-offset:2px}.nieuw{border:2px solid var(--ok);border-radius:18px;padding:14px;display:grid;gap:10px;margin:4px 0 14px}
 summary{min-height:44px;padding-top:10px;font-weight:700;cursor:pointer}
 #toast{position:fixed;inset:auto auto 84px 50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:700;width:max-content;max-width:88vw;z-index:20;margin:0;border:0}
 </style>
@@ -267,16 +267,32 @@ const mijn=()=>S.aanbod.filter(a=>a.lid===S.ik.id);
 const gevraagdDoorMij=()=>new Set(S.voorstellen.filter(v=>v.vanLid===S.ik.id&&v.status==='open').map(v=>v.gevraagd.id));
 const anderen=()=>{const g=gevraagdDoorMij();return S.aanbod.filter(a=>a.lid!==S.ik.id&&!g.has(a.id))};
 let begin=true;
+/* Waar moet een link uit WhatsApp naartoe? Blijft bewaard tot na het inloggen. */
+const leesDoel=()=>location.hash.match(/\/([rd]-[0-9a-f]{8})$/)?.[1]||'';
+let doelLink=leesDoel();
+async function naarDoel(){
+  if(!doelLink||!S.ik||S.wacht)return;
+  const soort=doelLink[0],nr=doelLink.slice(2),is=x=>!!x&&x.id.startsWith(nr);doelLink='';
+  try{history.replaceState(null,'',location.pathname)}catch{}adres();
+  const loopt=v=>['open','akkoord','ingediend'].includes(v.status);
+  const v=soort==='r'?S.voorstellen.find(is):S.voorstellen.find(v=>loopt(v)&&(is(v.gevraagd)||is(v.geboden)));
+  if(v){dicht();S.tab='mijn';teken();setTimeout(()=>{const e=$('v-'+v.id);if(e){e.classList.add('doel');e.scrollIntoView({block:'center'})}},60);return}
+  const a=soort==='d'&&S.aanbod.find(is);
+  if(!a){dicht();S.tab='mijn';teken();blad(soort==='r'?'Deze ruil is al afgehandeld':'Deze dienst is al weg',`<div class="vak"><p>${soort==='r'?'Hij is geregeld, ingetrokken of vervallen.':'Hij is al geruild, gewijzigd of verwijderd.'} Bij Mijn ruil zie je wat er nog loopt.</p><button class="knop p" data-a="dicht">Naar Mijn ruil</button></div>`);return}
+  if(a.lid===S.ik.id)return eigen(a.id);
+  if(S.rooster&&(!RO||RO.lid!==S.ik.id))await haalRooster();
+  const m=mijnMatches().find(([,x])=>x.id===a.id);if(m)return match({id:a.id,m:m[0].id});
+  const t=roosterHits().find(x=>x.a.id===a.id);t?roosterPast(a.id,t.m?t.m.datum:''):wil(a.id)}
 /* Een link met ?rooster ervoor opent meteen het rooster */
 let wilRooster=new URLSearchParams(location.search).has('rooster');
 async function laad(){
   if(!token){teken();return}
   const o=await api('overzicht'),j=JSON.stringify(o);
-  if(j===vorig&&S.ik)return;
+  if(j===vorig&&S.ik)return naarDoel();
   vorig=j;S.oud='';Object.assign(S,o);S.wacht=!!o.wacht;S.wachten=o.wachten||0;if(S.wacht){if($('blad').open&&!$('blad').querySelector('[data-a=accwegja]'))$('blad').close();teken();return}if(!DEMO)bewaar.set('laatst',{op:Date.now(),o});adres();if(S.rooster&&(!RO||RO.lid!==S.ik.id))haalRooster();
   /* Bij het openen eerst je matches en de voorstellen aan jou, als die er zijn */
   if(begin){begin=false;if(wilRooster&&S.rooster){wilRooster=false;S.tab='rooster'}else if(S.wachten||mijnMatches().length||S.voorstellen.some(v=>v.status==='open'&&v.naarLid===S.ik.id))S.tab='mijn'}
-  if(!sleep)teken();
+  if(!sleep)teken();naarDoel();
 }
 
 /* Noodstand: ligt de database eruit, dan toont de app de lijst die het laatst op deze telefoon stond. */
@@ -302,7 +318,8 @@ const wensKort=a=>{const l=wensRegels(a);return l.length?l[0]+(l.length>1?` (+${
 const wensLijst=(a,max=9)=>{const l=wensRegels(a);return`<ol class="wensen">${l.slice(0,max).map(t=>`<li>${h(t)}</li>`).join('')}</ol>${l.length>max?`<p class="klein zacht">en nog ${l.length-max}</p>`:''}${max>2&&a.wensen.filter(w=>w.wanneer==='dag').length>6?`<details class="klein"><summary style="min-height:44px;display:flex;align-items:center;font-weight:700">Bekijk alle dagen</summary>${wensGroepen(a,true).map(g=>`<p>${h(g.t)}</p>`).join('')}</details>`:''}`};
 const wa=(tel,t)=>`https://wa.me/${tel?encodeURIComponent(tel):''}?text=${encodeURIComponent(t)}`;
 const appKnop=(tel,naam,t,p)=>tel?`<a class="knop ${p?'p':''}" target="_blank" rel="noopener" href="${h(wa(tel,t))}">App ${h(naam)}</a>`:'';
-const url=()=>DEMO?'':location.origin+location.pathname+(S.code?'#groep-'+S.code:'');
+/* Met een doel erachter opent de link meteen de goede ruil (r-) of dienst (d-). De eerste acht tekens van het nummer zijn genoeg. */
+const url=(soort,id)=>DEMO?'':location.origin+location.pathname+(S.code?'#groep-'+S.code+(id?'/'+soort+'-'+id.slice(0,8):''):'');
 const inTekst=d=>vrij(d)?`vrije dag op ${lang(d.datum)}`:`${naamVan(d)} op ${lang(d.datum)}, ${tijd(d)}${extra(d)?' ('+extra(d)+')':''}`;
 const rust=d=>vrij(d)?'':`Bij 11 uur rust: je dienst ervoor is uiterlijk om ${klok(min(d.van)-660)} klaar, je dienst erna begint niet eerder dan ${klok(eind(d)+660)}.`;
 function tekening(s){
@@ -404,11 +421,11 @@ const STAP={akkoord:'Jullie zijn het eens. Regel de ruil nu samen met de plannin
 function ruilKaart(v){
   const ikVroeg=v.vanLid===S.ik.id,ander=ikVroeg?v.naarNaam:v.vanNaam,krijg=ikVroeg?v.gevraagd:v.geboden,geef=ikVroeg?v.geboden:v.gevraagd;
   let k='';
-  if(v.status==='open')k=ikVroeg?`<p class="zacht">Wacht op antwoord van ${h(ander)}.</p><div class="rij"><button class="knop" data-a="nee" data-id="${h(v.id)}">Intrekken</button>${appKnop(v.tel,ander,`Hoi ${ander}, ik heb je een ruilvoorstel gedaan voor je ${inTekst(v.gevraagd)}. Kijk je even in Dienstruil? ${url()}`,1)}</div>`
+  if(v.status==='open')k=ikVroeg?`<p class="zacht">Wacht op antwoord van ${h(ander)}.</p><div class="rij"><button class="knop" data-a="nee" data-id="${h(v.id)}">Intrekken</button>${appKnop(v.tel,ander,`Hoi ${ander}, ik heb je een ruilvoorstel gedaan voor je ${inTekst(v.gevraagd)}. Tik hier om te antwoorden: ${url('r',v.id)}`,1)}</div>`
    :`<p class="klein zacht">${krijg?h(rust(krijg)):''}</p><div class="rij"><button class="knop" data-a="nee" data-id="${h(v.id)}">Nee, bedankt</button><button class="knop p" data-a="ja" data-id="${h(v.id)}">Ja, ruilen</button></div>`;
   else{k=`<p><b>${STAP[v.status]}</b></p>`;
-   if(['akkoord','ingediend'].includes(v.status))k+=`<button class="knop p" data-a="kopieer" data-id="${h(v.id)}">Kopieer tekst voor de planning</button>${appKnop(v.tel,ander,`Hoi ${ander}, onze ruil is rond. Zullen we hem samen regelen met de planning?`)}<div class="rij"><button class="knop" data-a="st" data-s="afgekeurd" data-id="${h(v.id)}">Gaat niet door</button><button class="knop" data-a="st" data-s="goedgekeurd" data-id="${h(v.id)}">Is geregeld</button></div>`}
-  return`<article class="ruil"><h3>${h(ander)}</h3><div class="regel">${krijg?regel(krijg,'Jij krijgt'):'<span class="tegel" style="background:var(--bg)">0</span><span><b>Jij krijgt niets terug</b></span>'}</div><div class="regel">${geef?regel(geef,'Jij geeft'):'<span class="tegel" style="background:var(--bg)">0</span><span><b>Jij geeft niets</b><br><span class="klein zacht">Extra dienst</span></span>'}</div>${betekenis(v.gevraagd,v.naarNaam,v.geboden,v.vanNaam)}${v.opmerking?`<p class="zacht">${h(v.vanNaam)}: “${h(v.opmerking)}”</p>`:''}${k}</article>`}
+   if(['akkoord','ingediend'].includes(v.status))k+=`<button class="knop p" data-a="kopieer" data-id="${h(v.id)}">Kopieer tekst voor de planning</button>${appKnop(v.tel,ander,`Hoi ${ander}, onze ruil is rond. Zullen we hem samen regelen met de planning? ${url('r',v.id)}`)}<div class="rij"><button class="knop" data-a="st" data-s="afgekeurd" data-id="${h(v.id)}">Gaat niet door</button><button class="knop" data-a="st" data-s="goedgekeurd" data-id="${h(v.id)}">Is geregeld</button></div>`}
+  return`<article class="ruil" id="v-${h(v.id)}"><h3>${h(ander)}</h3><div class="regel">${krijg?regel(krijg,'Jij krijgt'):'<span class="tegel" style="background:var(--bg)">0</span><span><b>Jij krijgt niets terug</b></span>'}</div><div class="regel">${geef?regel(geef,'Jij geeft'):'<span class="tegel" style="background:var(--bg)">0</span><span><b>Jij geeft niets</b><br><span class="klein zacht">Extra dienst</span></span>'}</div>${betekenis(v.gevraagd,v.naarNaam,v.geboden,v.vanNaam)}${v.opmerking?`<p class="zacht">${h(v.vanNaam)}: “${h(v.opmerking)}”</p>`:''}${k}</article>`}
 const matchKnop=(m,a)=>`<button class="regel" data-a="match" data-m="${h(m.id)}" data-id="${h(a.id)}">${tegel(a)}<span><b>${h(a.naam)}: ${h(kort(a.datum))}, ${h(metCode(a))}</b><br><span class="klein zacht">Voor jouw ${vrij(m)?'vrije dag':h(naamVan(m))} van ${h(kort(m.datum))}. ${h(matchTekst(m,a))}</span></span></button>`;
 const mijnMatches=()=>mijn().flatMap(m=>matches(m).map(a=>[m,a])).filter(([m,a])=>!S.voorstellen.some(x=>x.status==='open'&&x.vanLid===a.lid&&x.gevraagd.id===m.id&&x.geboden?.id===a.id));
 function mijnScherm(){
@@ -760,7 +777,7 @@ function leesDienst(){
 let doel=null; /* de dienst die je wilt hebben */
 const OPM='<label for="v_opm">Opmerking bij je ruil (hoeft niet)<textarea id="v_opm" rows="2" maxlength="200"></textarea></label>';
 /* Zonder nummer opent WhatsApp ook, dan kies je daar zelf je collega of de groep */
-const reageer=a=>`<a class="knop app" target="_blank" rel="noopener" href="${h(wa(a.tel,`Hoi ${a.naam}, ik reageer op je ${inTekst(a)} in Dienstruil. Kunnen wij ruilen?`+(a.tel?'':'\n'+url())))}">App ${h(a.naam)} via WhatsApp</a>${a.tel?'':`<p class="klein zacht" style="margin-top:-6px">Kies in WhatsApp zelf ${h(a.naam)}. Het nummer staat niet in Dienstruil.</p>`}`;
+const reageer=a=>`<a class="knop app" target="_blank" rel="noopener" href="${h(wa(a.tel,`Hoi ${a.naam}, ik reageer op je ${inTekst(a)} in Dienstruil. Kunnen wij ruilen? ${url('d',(beste(a).m||a).id)}`))}">App ${h(a.naam)} via WhatsApp</a>${a.tel?'':`<p class="klein zacht" style="margin-top:-6px">Kies in WhatsApp zelf ${h(a.naam)}. Het nummer staat niet in Dienstruil.</p>`}`;
 function wil(id){
   const a=doel=S.aanbod.find(x=>x.id===id);if(!a)return zeg('Deze dienst is net weg.');
   const al=gevraagdDoorMij().has(id),over=gratis(a)?`<button class="knop p" data-a="stuur" data-id="">Overnemen zonder iets terug te geven</button><p class="klein zacht">Je werkt dan een dienst extra.</p>`:'';
@@ -777,7 +794,7 @@ async function stuur(geboden){
   const opm=$('v_opm')?.value.trim()||'';
   const a=doel,r=await api('voorstellen',{p_gevraagd:a.id,p_geboden:geboden||null,p_opmerking:opm});await laad();
   const v=S.voorstellen.find(x=>x.id===r.id);
-  const t=r.match?`Hoi ${a.naam}, onze ruil is rond. Zullen we hem samen regelen met de planning?`:`Hoi ${a.naam}, ik heb je een ruilvoorstel gedaan voor je ${inTekst(a)}. Kijk je even in Dienstruil? ${url()}`;
+  const t=r.match?`Hoi ${a.naam}, onze ruil is rond. Zullen we hem samen regelen met de planning? ${url('r',r.id)}`:`Hoi ${a.naam}, ik heb je een ruilvoorstel gedaan voor je ${inTekst(a)}. Tik hier om te antwoorden: ${url('r',r.id)}`;
   blad(r.match?'Het is rond!':'Voorstel verstuurd',`<div class="vak">${r.match?`<p>${h(a.naam)} wilde precies dezelfde ruil. Regel hem nu samen met de planning.</p>`:`<p>${S.mail?`${h(a.naam)} krijgt hierover een mail. Jij krijgt een mail zodra er antwoord is.`:`${h(a.naam)} ziet je voorstel bij Mijn ruil. De app stuurt nu geen mail.`}</p><p><b>Stuur ook even een appje.</b> Dan ziet ${h(a.naam)} het sneller. Het bericht staat al klaar.</p>`}<a class="knop app" target="_blank" rel="noopener" href="${h(wa(v?.tel,t))}">App ${h(a.naam)}</a>${v?.tel?'':`<p class="klein zacht" style="margin-top:-6px">Kies in WhatsApp zelf ${h(a.naam)}. Het nummer staat niet in Dienstruil.</p>`}<button class="knop" data-a="naarmijn">Naar Mijn ruil</button></div>`)}
 function eigen(id){const a=S.aanbod.find(x=>x.id===id);if(!a)return;
   const mt=matches(a);
@@ -878,7 +895,7 @@ function hulpLijst(){
   {t:'Extra: een wensrooster toevoegen',z:'wens gewenst voorkeur v2 dichter bij pijltje half weekend',a:'rwens rmeer raan',h:'<p>Zet eerst de extra opties aan. Heb je een rooster zoals je het liever had? Tik in ARP Online op <b>V2</b> en dan op <b>Afdruk</b>. Lees die PDF in bij <b>Wensrooster toevoegen</b>, onderaan je rooster. De app laat dan zien waar je rooster anders is en welke ruil je dichter bij je wens brengt. Na het pijltje staat wat je wilde.</p>'},
   {t:'Je rooster wissen',z:'verwijderen weg rooster',a:'rwis rwisja',h:'<p>Onderaan je rooster staat <b>Mijn rooster wissen</b>. Je rooster en wensrooster zijn dan weg. Wat je hebt aangeboden, blijft staan.</p>'}]:[]),
   {t:'Mail van Dienstruil',z:'herinnering bericht melding notificatie uitzetten spam ongewenst vinkje geen mail',a:'',h:`<p>Je krijgt mail bij een match met iets wat jij aanbiedt, bij een voorstel en bij een ja of nee. Is een match of voorstel de volgende dag nog niet rond, dan krijgen jullie allebei nog een keer een herinnering. Is een ruil rond, dan vraagt de app na twee dagen of hij al geregeld is met de planning, en een week later nog een keer. Herinneringen komen in hoogstens een mail per dag, om 10 uur. Past er iets bij je rooster, dan staat dat onderaan een mail die je toch al krijgt. Kijk ook bij ongewenste mail. Uitzetten kan onder <b>Profiel</b>.</p>${r?'<p>Wil een collega een dag vrij, dan krijg je daar <b>geen</b> mail over. Wil je dat wel? Zet dan onder je rooster de extra opties aan en daarna het vinkje.</p>':''}`},
-  {t:'Een collega appen',z:'whatsapp telefoonnummer nummer bellen contact mobiel',a:'',h:'<p>Bij elke dienst van een collega staat een groene WhatsApp-knop met een bericht dat al klaarstaat. Je ziet alleen het nummer van wie dat goed vindt. Anders kies je in WhatsApp zelf je collega.</p><p>In de mail bij een match staat ook een tip om te appen. Mag je collega geappt worden, dan staat de link naar WhatsApp erbij.</p><p>Zet je dienst liever niet los in de groepsapp. In Dienstruil vindt iedereen hem, en de app zoekt vanzelf wie past.</p><p>Mogen collega\'s jou direct appen? Zet dan onder <b>Profiel</b> het vakje aan.</p>'},
+  {t:'Een collega appen',z:'link openen direct whatsapp telefoonnummer nummer bellen contact mobiel',a:'',h:'<p>Bij elke dienst van een collega staat een groene WhatsApp-knop met een bericht dat al klaarstaat. In dat bericht staat een link. Je collega tikt erop en komt meteen bij de goede ruil of dienst. Je ziet alleen het nummer van wie dat goed vindt. Anders kies je in WhatsApp zelf je collega.</p><p>In de mail bij een match staat ook een tip om te appen. Mag je collega geappt worden, dan staat de link naar WhatsApp erbij.</p><p>Zet je dienst liever niet los in de groepsapp. In Dienstruil vindt iedereen hem, en de app zoekt vanzelf wie past.</p><p>Mogen collega\'s jou direct appen? Zet dan onder <b>Profiel</b> het vakje aan.</p>'},
   {t:'Wie ziet wat van mij?',z:'privacy gegevens mailadres telefoonnummer rooster veilig avg',a:'',h:`<p>Collega's zien je naam, je stalling en wat je aanbiedt. Je mailadres ziet niemand. Je nummer ziet alleen iemand met wie je een voorstel hebt lopen, tenzij je onder Profiel meer toestaat.</p>${r?'<p>Je rooster ziet geen enkele collega, en het staat ook niet bij de beheerder in de app. De PDF blijft op je telefoon. Dienstruil bewaart alleen de dagen en diensten.</p>':''}`},
   {t:'Dienstruil op je scherm zetten',z:'beginscherm startscherm app installeren icoon pictogram link kwijt bewaren favoriet snelkoppeling dock',a:'bewaarapp bewaarniet installeer',k:bewaarKan()&&['Laat zien hoe','bewaarapp'],h:'<p>Dan hoef je de link niet meer te zoeken. Op een iPhone of iPad doe je dat met de deelknop en "Zet op beginscherm". Op Android met de drie puntjes en "Toevoegen aan startscherm". Op een iPhone, iPad of Mac log je daarna nog een keer in.</p>'},
   {t:'Aanmelden en inloggen',z:'account registreren toelaten toegelaten wachten nieuw link werkt niet niet compleet groepsapp mailadres al aangemeld',a:'wissel',h:'<p>Tik op de link in de groepsapp. Vul de eerste keer je naam, mailadres, stalling en een zelfgekozen pincode in. Daarna log je in met je mailadres en pincode.</p><p><b>"Je bent aangemeld", maar je ziet nog niets?</b> Raimond kijkt eerst of je een collega bent. Je krijgt mail zodra je erin kunt.</p><p><b>"Deze link werkt niet" of "niet compleet"?</b> Zoek in de groepsapp het nieuwste bericht en tik daar op de link. Typ hem niet over.</p>'},
@@ -1050,9 +1067,9 @@ if(!DEMO){setInterval(ververs,30000);document.addEventListener('visibilitychange
 /* De link met #mail opent meteen het scherm voor de sleutel */
 const naarMail=()=>{if(location.hash==='#mail'&&S.ik){history.replaceState(null,'',location.pathname);adres();mailblad().catch(e=>zeg(e.message))}};
 document.addEventListener('input',e=>{if(e.target.id==='hulpzoek')hulpTeken()});
-addEventListener('hashchange',()=>{if(uitnodiging()&&!S.ik){S.inlog=linkFout=false;$('main').innerHTML=inlogScherm();linkCheck()}naarMail()});
+addEventListener('hashchange',()=>{doelLink=leesDoel()||doelLink;if(doelLink&&S.ik){laad().catch(naarDoel);return}if(uitnodiging()&&!S.ik){linkFout=false;S.inlog=!!doelLink;$('main').innerHTML=inlogScherm();linkCheck()}naarMail()});
 /* Vanaf het beginscherm heeft iemand al een account: meteen inloggen */
-if(!DEMO&&!token&&alsApp()&&!uitnodiging())S.inlog=true;
+if(!DEMO&&!token&&(doelLink||alsApp()&&!uitnodiging()))S.inlog=true;
 if(!token)linkCheck();
 laad().then(naarMail).catch(e=>{if(!S.ik&&token&&!noodstand())$('main').innerHTML=`<div class="leeg"><h2>${h(e.message)}</h2><button class="knop p" onclick="location.reload()">Opnieuw proberen</button></div>`});
 }

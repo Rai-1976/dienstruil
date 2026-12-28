@@ -1,0 +1,25 @@
+import http from 'http';import fs from 'fs';import {chromium,devices} from 'playwright';
+const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('sv')};
+const src=fs.readFileSync('../dienstruil/index.html','utf8').replace(/(SUPABASE_URL ?= ?)'[^']*'/,"$1'http://localhost:8127'");
+const L=(id,lid,naam,n,code,w,tel)=>({id,lid,naam,datum:day(n),code,soort:code[0]==='V'?'vroeg':'laat',van:code[0]==='V'?'05:00':'13:00',tot:code[0]==='V'?'14:45':'23:30',nummer:'',stalling:'Koningsweg',wensen:w?[{wat:'dienst',wanneer:'zelfde',dag:'',dienst:w}]:[],opmerking:'',openbaar:true,status:'open',tel});
+const A='aaaaaaaa-0000-4000-8000-000000000001',B='bbbbbbbb-0000-4000-8000-000000000002',id=x=>x+'-1111-4111-8111-111111111111';
+const mijn1=L(id('10000001'),A,'Anna',20,'L1','V1'),bram1=L(id('20000001'),B,'Bram',20,'V1','L1','31612345678'),bram2=L(id('20000002'),B,'Bram',25,'V1','L1','31612345678'),g=L(id('10000003'),A,'Anna',30,'L1','V1'),b=L(id('20000003'),B,'Bram',30,'V1','L1'),g2=L(id('10000004'),A,'Anna',33,'L1','V1'),b2=L(id('20000004'),B,'Bram',33,'V1','L1');
+const V=(i,van,naar,gv,gb,st)=>({id:id(i),status:st,vanLid:van,naarLid:naar,vanNaam:van===A?'Anna':'Bram',naarNaam:naar===A?'Anna':'Bram',tel:'31612345678',opmerking:'',gevraagd:gv,geboden:gb});
+const O={wacht:false,wachten:0,code:'testcode12',mail:true,rooster:false,roosterOpen:false,ik:{id:A,naam:'Anna',beheerder:false,email:'a@x.nl',telefoon:'',stalling:'Koningsweg',mailen:true,appen:false},aanbod:[mijn1,bram1,bram2],voorstellen:[V('30000001',B,A,g,b,'open'),V('30000002',A,B,b2,g2,'open'),V('30000003',A,B,b2,g2,'akkoord')]};
+let geplaatst;http.createServer((q,r)=>{if(q.method!=='POST'){r.setHeader('content-type','text/html');return r.end(q.url.split('?')[0]==='/'?src:'')}let t='';q.on('data',d=>t+=d).on('end',()=>{const f=q.url.split('/').pop();r.setHeader('content-type','application/json');r.end(JSON.stringify(f==='ruil_overzicht'?O:f==='ruil_link'?{goed:true}:f==='ruil_inloggen'?{token:'tok'}:f==='ruil_voorstellen'?{id:id('30000009'),match:false}:{}))})}).listen(8127);
+const br=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});let G=0,F=0;const T=(n,ok,x='')=>{ok?G++:(F++,console.log('FOUT',n,x))};
+const nw=async(hash,in_=true)=>{const c=await br.newContext({...devices['iPhone 13'],defaultBrowserType:undefined,locale:'nl-NL'});if(in_)await c.addInitScript(()=>localStorage.setItem('ruil.token','"tok"'));const p=await c.newPage();p.setDefaultTimeout(5000);p.on('pageerror',e=>T('paginafout',false,e.message));await p.goto('http://localhost:8127/'+hash);await p.waitForTimeout(700);return p};
+const blad=p=>p.locator('#blad').innerText(),kaart=async(p,i)=>p.evaluate(i=>{const e=document.querySelector('.ruil.doel'),r=e?.getBoundingClientRect();return !!e&&e.id.startsWith('v-'+i)&&r.top<innerHeight&&r.bottom>0},i);
+let p=await nw('#groep-testcode12/r-30000001');T('link opent voorstel',await kaart(p,'30000001'));await p.screenshot({path:'l1.png'});T('adres opgeruimd',!(await p.evaluate(()=>location.hash)).includes('/r-'));
+const hrefs=await p.locator('.ruil a[href*="wa.me"]').evaluateAll(l=>l.map(x=>decodeURIComponent(x.href)));T('appje bij voorstel',hrefs.some(x=>x.includes('#groep-testcode12/r-30000002')),hrefs.join());T('appje bij rond',hrefs.some(x=>x.includes('/r-30000003')&&x.includes('planning')),hrefs.join());
+await p.evaluate(()=>{location.hash='#groep-testcode12/r-30000003'});await p.waitForTimeout(600);T('app al open: springt mee',await kaart(p,'30000003'));
+p=await nw('#groep-testcode12/d-20000001');T('dienst met match',(await blad(p)).includes('Match met Bram'),await blad(p));
+p=await nw('#groep-testcode12/d-20000002');T('dienst zonder match',(await blad(p)).includes('Bram biedt'),await blad(p));const a=decodeURIComponent(await p.locator('#blad a.app').getAttribute('href'));T('appje over dienst',a.includes('/d-20000002'),a);
+p=await nw('#groep-testcode12/d-10000001');T('eigen dienst',(await blad(p)).includes('Jouw eigen dienst'));
+p=await nw('#groep-testcode12/d-20000003');T('dienst met lopend voorstel naar kaart',await kaart(p,'30000001'));
+p=await nw('#groep-testcode12/r-99999999');T('afgehandeld',(await blad(p)).includes('al afgehandeld'));
+p=await nw('#groep-testcode12/d-99999999');T('dienst weg',(await blad(p)).includes('al weg'));
+p=await nw('#groep-testcode12');T('gewone groepslink blijft werken',await p.locator('[data-tab=alle][aria-current],[data-tab=mijn][aria-current]').count()===1&&await p.locator('.doel').count()===0);
+p=await nw('#groep-testcode12/r-30000001',false);T('eerst inloggen, niet aanmelden',await p.locator('#naam').count()===0&&await p.locator('#inlogform').count()===1);await p.fill('#mail','a@x.nl');await p.fill('#pin','1234');await p.tap('form .knop.p');await p.waitForTimeout(700);T('na inloggen naar de ruil',await kaart(p,'30000001'));
+p=await nw('#groep-testcode12',false);T('nieuwe collega ziet aanmelden',await p.locator('#naam').count()===1);
+console.log('LINK GOED',G,'FOUT',F);process.exit()
