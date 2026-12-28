@@ -696,7 +696,7 @@ let VV=null;
 const vrijKeuze=aan=>`<div class="rij" role="group" aria-label="Wat wil je?"><button type="button" class="keus" data-a="nieuw" aria-pressed="${!aan}">Dienst ruilen</button><button type="button" class="keus" data-a="vrijvraag" aria-pressed="${!!aan}">Dag vrij vragen</button></div>`;
 /* G1 is er niet in het weekend; op die dagen staat dan * in de wens. */
 const vrijDienst=a=>a.wensen.find(w=>w.dienst!=='*')?.dienst||'*';
-const vrijVraagVan=a=>!vrij(a)&&a.wensen.length>1&&a.wensen.every(w=>w.wat==='vrij'&&w.wanneer==='dag'&&[vrijDienst(a),'*'].includes(w.dienst));
+const vrijVraagVan=a=>!vrij(a)&&a.wensen.length>1&&a.wensen.every(w=>w.wat==='vrij'&&w.wanneer==='dag'&&w.dienst===(bestaat(vrijDienst(a),w.dag)?vrijDienst(a):'*'));
 function vrijVraag(d='',a){
   const p=!a&&d?voorstelDagen().find(x=>x.f===d):null,lr=!a&&d?langeReeksen().find(x=>x.beste?.f===d):null;
   const oud=a?.id?[]:vorigeDagen();
