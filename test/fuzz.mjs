@@ -11,7 +11,7 @@ let n=0,mis=0,m=0;for(let i=0;i<6000;i++){const x=mk(),y=mk();const q=async(p,r)
 console.log('vergeleken',n,'verschillen',mis,'matches',m);
 /* Roosters: vindt de database (_helpt) dezelfde helpers als de app (roosterHits)? */
 {const i=s.indexOf('let RO=null'),j=s.indexOf('/* Alles wat collega');const van=s.slice(i,j).replace('let RO=null','RO=null').replace(/async function haalRooster[^\n]*\n/,'').replace(/\/\* Wijzigingen gaan[^\n]*\nfunction bewaarRooster[^\n]*\n/,'').replace('RO=null,','');
-const g=new Function('S','aan','let RO=null;const mijn=()=>[],anderen=()=>aan.l,mijnMatches=()=>[];'+s.slice(a,b)+';let '+van+';return{hits:(e,l,n,m)=>{RO={echt:e,wens:null,niet:n,max:m};aan.l=l;return roosterHits()},CODES,plus,bestaat,ma}')({ik:{id:'x',naam:'x',stalling:''}},{l:[]});
+const g=new Function('S','aan','let RO=null;const bewaar={get:()=>null,set(){}};const mijn=()=>[],anderen=()=>aan.l,mijnMatches=()=>[];'+s.slice(a,b)+';let '+van+';return{hits:(e,l,n,m)=>{RO={echt:e,wens:null,niet:n,max:m};aan.l=l;return roosterHits()},CODES,plus,bestaat,ma}')({ik:{id:'x',naam:'x',stalling:''}},{l:[]});
 const A='00000000-0000-0000-0000-000000000001',H='00000000-0000-0000-0000-000000000002';await db.exec(`insert into leden(id,naam,email,stalling,pin_hash) values('${H}','h','h@b.nl','K','x')`);
 const C=[...Object.keys(g.CODES),'VRIJ','VRIJ','VRIJ','VRIJ','VRIJ','ATV','VERL'],D0='2027-04-20',dg=Array.from({length:30},(_,k)=>g.plus(D0,k));let n=0,mis=0,ja=0;
 for(let k=0;k<2500;k++){const dagen={};for(const d of dg){let c=P(C);if(!g.bestaat(c,d))c='G2';dagen[d]=c}const d=dg[12+R(6)],c=P(Object.keys(g.CODES).filter(q=>g.bestaat(q,d))),x=g.CODES[c],niet=R(4)?[]:[P(dg)];
