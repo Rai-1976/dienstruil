@@ -87,6 +87,7 @@ nav b{position:absolute;top:5px;left:calc(50% + 8px);background:var(--rood);colo
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border-radius:8px;padding:3px 10px;font-weight:700;font-size:15px}
 .chip.n{background:var(--bg);border:1px solid var(--lijn)}
+@keyframes kaartterug{from{transform:translateX(-110%) rotate(-10deg)}}.kaart.terug{animation:kaartterug .25s ease-out}
 .stempel{position:absolute!important;top:46%;padding:6px 16px;border-radius:12px;font-size:26px;font-weight:900;opacity:0;background:#fff;color:#171a1d;z-index:2}
 .stempel.r{left:18px;background:var(--rood);color:#fff}.stempel.l{right:18px}
 .leeg{margin:auto;text-align:center;display:grid;gap:14px;max-width:340px;padding:24px 0}
@@ -266,7 +267,7 @@ const demo=(()=>{
 
 /* ---------- Toestand ---------- */
 const S={ik:null,aanbod:[],voorstellen:[],tab:'swipen',f:[],dag:'',alleenPassend:false,inlog:false,kal:!!bewaar.get('kal'),maand:''};
-let over=new Set(bewaar.get('over')||[]),laatste=null,sleep=false,vorig='';
+let over=new Set(bewaar.get('over')||[]),terugId='',sleep=false,vorig='';
 const mijn=()=>S.aanbod.filter(a=>a.lid===S.ik.id);
 const gevraagdDoorMij=()=>new Set(S.voorstellen.filter(v=>v.vanLid===S.ik.id&&v.status==='open').map(v=>v.gevraagd.id));
 const anderen=()=>{const g=gevraagdDoorMij();return S.aanbod.filter(a=>a.lid!==S.ik.id&&!g.has(a.id))};
@@ -377,7 +378,10 @@ function inlogScherm(){const nieuw=!S.inlog;if(nieuw&&!DEMO&&(linkFout||!uitnodi
 /* Eerst alleen wat past: matches, bijna-matches, wat half past en wat bij je rooster past. De rest pas als iemand erom vraagt. */
 let allesZien=false,sHits=new Map();
 const past=a=>Math.max(score(a),sHits.has(a.id)?sHits.get(a.id)?90:30:0);
-function stapel(){sHits=new Map(roosterHits().map(x=>[x.a.id,x.exact]));return anderen().filter(a=>!over.has(a.id)).map(a=>({a,p:past(a)})).filter(x=>allesZien||x.p>0).sort((x,y)=>y.p-x.p||x.a.datum.localeCompare(y.a.datum)).map(x=>x.a)}
+/* De overgeslagen kaarten staan op volgorde, dus je kunt stap voor stap terug. */
+const vorigeKaart=()=>{const er=new Set(anderen().map(a=>a.id));return[...over].reverse().find(id=>er.has(id))};
+const terugKnop=()=>`<button class="knop" style="flex:0 0 58px;padding:0" data-a="terug" aria-label="Vorige kaart terug"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5L3.500 9.500 8 14M4 9.500h10a5.500 5.500 0 0 1 0 11H9"/></svg></button>`;
+function stapel(){sHits=new Map(roosterHits().map(x=>[x.a.id,x.exact]));return anderen().filter(a=>!over.has(a.id)).map(a=>({a,p:past(a)})).filter(x=>allesZien||x.p>0||x.a.id===terugId).sort((x,y)=>(y.a.id===terugId)-(x.a.id===terugId)||y.p-x.p||x.a.datum.localeCompare(y.a.datum)).map(x=>x.a)}
 /* Wat heb je zelf op die dag? Uit je rooster, en anders wat je die dag zelf aanbiedt. Weet de app het niet, dan staat er niets. */
 function zelfOp(d){
   const c=codeOp(d),x=dienstOp(d),l=c?(x?[x]:[]):mijn().filter(a=>a.datum===d);
@@ -386,16 +390,16 @@ function zelfOp(d){
 function swipen(){
   const a=stapel()[0];
   const rest=allesZien?0:anderen().filter(x=>!over.has(x.id)).length;
-  if(!a&&rest)return`<div class="leeg"><h2>${over.size?'Meer past er nu niet':'Nu past er nog niets'}</h2><p class="zacht">${mijn().length||RO?.echt?'Zodra een collega iets aanbiedt dat bij jou past, zie je het hier.':'Bied zelf een dienst aan. Dan zoekt de app wat bij jou past.'}</p>${mijn().length?'':'<button class="knop p" data-a="nieuw">Dienst aanbieden</button>'}<button class="knop" data-a="alleszien">${rest===1?'Toch de andere dienst bekijken':`Toch alle ${rest} andere diensten bekijken`}</button>${over.size?'<button class="link klein" data-a="opnieuw">Overgeslagen diensten nog eens bekijken</button>':''}</div>`;
-  if(!a)return`<div class="leeg"><h2>${anderen().length||gevraagdDoorMij().size?'Je hebt alles gezien':'Nog geen diensten van collega\'s'}</h2><p class="zacht">${mijn().length?'Nieuwe diensten van collega\'s verschijnen hier vanzelf. Je eigen diensten staan bij Overzicht en Mijn ruil.':'Bied zelf een dienst aan, dan kunnen collega\'s jou vinden.'}</p><button class="knop p" data-a="nieuw">Dienst aanbieden</button>${over.size?'<button class="knop" data-a="opnieuw">Overgeslagen diensten nog eens bekijken</button>':''}</div>`;
+  if(!a&&rest)return`<div class="leeg"><h2>${over.size?'Meer past er nu niet':'Nu past er nog niets'}</h2><p class="zacht">${mijn().length||RO?.echt?'Zodra een collega iets aanbiedt dat bij jou past, zie je het hier.':'Bied zelf een dienst aan. Dan zoekt de app wat bij jou past.'}</p>${vorigeKaart()?'<button class="knop" data-a="terug">Terug naar de vorige kaart</button>':''}${mijn().length?'':'<button class="knop p" data-a="nieuw">Dienst aanbieden</button>'}<button class="knop" data-a="alleszien">${rest===1?'Toch de andere dienst bekijken':`Toch alle ${rest} andere diensten bekijken`}</button>${over.size?'<button class="link klein" data-a="opnieuw">Overgeslagen diensten nog eens bekijken</button>':''}</div>`;
+  if(!a)return`<div class="leeg"><h2>${anderen().length||gevraagdDoorMij().size?'Je hebt alles gezien':'Nog geen diensten van collega\'s'}</h2><p class="zacht">${mijn().length?'Nieuwe diensten van collega\'s verschijnen hier vanzelf. Je eigen diensten staan bij Overzicht en Mijn ruil.':'Bied zelf een dienst aan, dan kunnen collega\'s jou vinden.'}</p>${vorigeKaart()?'<button class="knop" data-a="terug">Terug naar de vorige kaart</button>':''}<button class="knop p" data-a="nieuw">Dienst aanbieden</button>${over.size?'<button class="knop" data-a="opnieuw">Overgeslagen diensten nog eens bekijken</button>':''}</div>`;
   const s=beste(a);
   return`<div id="stapel"><article class="kaart" id="kaart" data-id="${h(a.id)}">
    <div class="lucht s-${h(a.soort)}">${tekening(a.soort)}<span class="stempel r">Ruilen</span><span class="stempel l">Overslaan</span>
     <div><p class="datum">${h(lang(a.datum))}</p><p class="code ${naamVan(a).length>5?'lang':''}">${h(naamVan(a))}</p><p class="tijd">${vrij(a)?h(a.naam)+' kan dan werken':h(tijd(a))}</p>${extra(a)?`<p>${h(extra(a))}</p>`:''}</div></div>
    <div class="wens">${zelfOp(a.datum)}${s.punten>50?`<span class="badge ${s.punten>150?'':'half'}">${h(matchTekst(s.m,a))}</span>`:s.punten>10?'<span class="badge">Dit is wat jij zoekt</span>':s.punten?'<span class="badge">Jij hebt wat hier gevraagd wordt</span>':sHits.has(a.id)?`<span class="badge ${sHits.get(a.id)?'':'half'}">${sHits.get(a.id)?'Past bij je rooster':'Past bijna bij je rooster'}</span>`:''}
     <h3>${h(a.naam)} wil hiervoor terug</h3>${wensLijst(a,2)}${a.opmerking?`<p class="zacht">“${h(a.opmerking)}”</p>`:''}</div></article>
-   <div class="rij" style="margin-top:12px;position:sticky;bottom:74px"><button class="knop" data-a="over">Overslaan</button><button class="knop p" data-a="wil" data-id="${h(a.id)}">Ruilen</button></div>
-   ${laatste&&over.has(laatste)?'<button class="link klein" data-a="terug">Vorige terughalen</button>':''}${allesZien?'<button class="link klein" data-a="alleszien">Alleen laten zien wat bij mij past</button>':''}</div>`}
+   <div class="rij" style="margin-top:12px;position:sticky;bottom:74px">${vorigeKaart()?terugKnop():''}<button class="knop" data-a="over">Overslaan</button><button class="knop p" data-a="wil" data-id="${h(a.id)}">Ruilen</button></div>
+   ${allesZien?'<button class="link klein" data-a="alleszien">Alleen laten zien wat bij mij past</button>':''}</div>`}
 const dienstRegel=(a,g)=>{const ik=a.lid===S.ik.id;return`<button class="regel" data-a="${ik?'eigen':'wil'}" data-id="${h(a.id)}">${tegel(a)}<span><b>${h(metCode(a))}</b> <span class="zacht">${ik?(vrij(a)?'Van jou':'Jouw dienst'):h(a.naam)}${a.stalling?', '+h(a.stalling):''}</span><br><span class="klein">${g.has(a.id)?'<b style="color:var(--ok)">Voorstel verstuurd</b>':(l=>(l.length>1?'Wil:<br>':'Wil: ')+l.map((t,i)=>(l.length>1?(i+1)+'. ':'')+h(t)).join('<br>'))(wensRegels(a))}</span></span></button>`};
 /* Kalender: een maand tegelijk, tik op een dag voor de diensten van die dag */
 const maandNaam=m=>dt(m+'-01').toLocaleDateString('nl-NL',{month:'long',year:'numeric'});
@@ -712,7 +716,7 @@ function sleepbaar(){
     if(ok&&d<-90){k.style.transform='translateX(-120%) rotate(-12deg)';setTimeout(()=>slaOver(k.dataset.id),180)}else{zet();if(ok&&d>90)wil(k.dataset.id)}};
   k.onpointerup=()=>los(true);k.onpointercancel=()=>los(false);
 }
-function slaOver(id){over.add(laatste=id);bewaar.set('over',[...over].slice(-500));teken()}
+function slaOver(id){terugId='';over.delete(id);over.add(id);bewaar.set('over',[...over].slice(-500));teken()}
 
 /* ---------- Bladen ---------- */
 function blad(titel,html){$('bladtitel').textContent=titel;$('bladin').innerHTML=html;const b=$('blad');if(!b.open)b.showModal();b.scrollTop=0}
@@ -957,7 +961,7 @@ function hulpLijst(){
   {t:'Een vrije dag aanbieden',z:'ik kan werken extra dienst beschikbaar bijwerken vrij tegen vrij ruilvrij',a:'ruilvrij',h:'<p>Ben je vrij en wil je juist werken? Kies bij <b>Aanbieden</b> de dag en dan "Vrije dag (ik kan dan werken)". Daarna kies je op welke andere dag je zelf vrij wilt zijn, of dat je gewoon een dienst extra wilt werken.</p>'},
   {t:'Een dienst wijzigen of verwijderen',z:'aanpassen weghalen fout gemaakt veranderen annuleren delen',a:'eigen wijzig weg wegja',h:li(['Tik op <b>Mijn ruil</b> en dan op je dienst.','Kies <b>Wijzigen</b> of <b>Verwijderen</b>.'])+'<p>Lopende voorstellen op die dienst vervallen dan. Je collega krijgt daar bericht van. Is je dienst buiten Dienstruil om geruild? Verwijder hem dan ook.</p>'},
   {t:'Diensten van collega\'s zoeken',z:'overzicht lijst kalender filter stalling soort dag maand vinden',a:'lijst kal maand kdag passend mijnstal filter filterweg',h:`<p>Tik op <b>Overzicht</b>. Je ziet alle aangeboden diensten als <b>Lijst</b> of als <b>Kalender</b>. Tik op <b>Filter</b> om te zoeken op soort dienst, op dag, op <b>Mijn stalling</b> of op wat bij je past.</p>${r?'<p>Heb je je rooster erin staan, dan kijkt "Past bij mijn rooster" naar je rooster en naar 11 uur rust. Zonder rooster kijkt "Past bij mijn diensten" alleen naar wat je zelf aanbiedt.</p>':''}`},
-  {t:'Bekijken en vegen',z:'swipen kaart kaarten overslaan terughalen links rechts tinder',a:'over terug opnieuw wil alleszien',h:'<p>Bij <b>Bekijken</b> zie je een dienst per keer. Eerst alleen wat bij jou past: matches, bijna-matches, wat voor een deel past en wat bij je rooster past. Wil je meer zien? Tik op <b>Toch alle andere diensten bekijken</b>. Veeg naar rechts of tik op <b>Ruilen</b> als je hem wilt. Veeg naar links of tik op <b>Overslaan</b> als je hem niet wilt. Per ongeluk overgeslagen? Tik op <b>Vorige terughalen</b>. Wat het best bij jou past, komt eerst.</p><p>Op de kaart staat ook wat je zelf die dag hebt. Dat komt uit je rooster. Heb je geen rooster ingelezen, dan zie je het alleen als je die dag zelf iets aanbiedt.</p>'},
+  {t:'Bekijken en vegen',z:'swipen kaart kaarten overslaan terughalen links rechts tinder',a:'over terug opnieuw wil alleszien',h:'<p>Bij <b>Bekijken</b> zie je een dienst per keer. Eerst alleen wat bij jou past: matches, bijna-matches, wat voor een deel past en wat bij je rooster past. Wil je meer zien? Tik op <b>Toch alle andere diensten bekijken</b>. Veeg naar rechts of tik op <b>Ruilen</b> als je hem wilt. Veeg naar links of tik op <b>Overslaan</b> als je hem niet wilt. Per ongeluk overgeslagen, of toch nog eens kijken? Tik op het <b>pijltje terug</b> naast Overslaan. Je kunt zo vaak terug als je wilt. Wat het best bij jou past, komt eerst.</p><p>Op de kaart staat ook wat je zelf die dag hebt. Dat komt uit je rooster. Heb je geen rooster ingelezen, dan zie je het alleen als je die dag zelf iets aanbiedt.</p>'},
   {t:'Wat is een match?',z:'bijna-match exact passen 1e keus geen match waarom',a:'match',h:'<p>Een <b>match</b> betekent dat jij wilt wat je collega aanbiedt, en andersom. Matches staan bij <b>Mijn ruil</b>. Een <b>bijna-match</b> lijkt erop: je zoekt bijvoorbeeld een V2 en het is een V1.</p><p>Nog geen match? Geef meer dan een keus op, kies "maakt niet uit welke", of zoek zelf bij <b>Overzicht</b>. Voorstellen mag altijd, ook zonder match.</p>'},
   {t:'Een ruil voorstellen',z:'vragen reageren sturen opmerking intrekken',a:'stuur nee naarmijn rpas rstuur',h:li(['Tik op de dienst van je collega.','Kies wat jij ervoor geeft: iets wat je al aanbiedt, of vul een andere dienst in.','Zet er eventueel een opmerking bij en verstuur het.','Tik daarna op de groene knop om je collega ook even te appen. Het bericht staat al klaar.'])+'<p>Je collega ziet het bij Mijn ruil. Bedenk je je? Tik bij Mijn ruil op <b>Intrekken</b>.</p>'},
   {t:'Antwoorden op een voorstel',z:'ja nee accepteren weigeren bedankt rood cijfer teller',a:'ja nee',h:'<p>Een rood cijfer bij <b>Mijn ruil</b> betekent dat er een voorstel voor je is. Kies <b>Ja, ruilen</b> of <b>Nee, bedankt</b>. Zeg je ja, dan vervalt alles wat jullie allebei die dag nog open hadden staan.</p>'},
@@ -1032,7 +1036,7 @@ async function kopieer(t,klaar){try{await navigator.clipboard.writeText(t);zeg(k
 const dicht=()=>$('blad').close();
 const A={
   dicht,profiel,wissel(){S.inlog=!S.inlog;$('main').innerHTML=inlogScherm()},
-  nieuw:()=>formulier(),over(){slaOver($('kaart').dataset.id)},terug(){over.delete(laatste);laatste=null;bewaar.set('over',[...over]);teken()},opnieuw(){over.clear();bewaar.set('over',[]);teken()},
+  nieuw:()=>formulier(),over(){slaOver($('kaart').dataset.id)},terug(){const id=vorigeKaart();if(!id)return;over.delete(terugId=id);bewaar.set('over',[...over]);teken();$('kaart')?.classList.add('terug')},opnieuw(){terugId='';over.clear();bewaar.set('over',[]);teken()},
   lijst(){bewaar.set('kal',S.kal=false);teken()},kal(){bewaar.set('kal',S.kal=true);S.dag=S.maand='';teken()},maand(e){S.maand=e.m;teken()},kdag:e=>dagBlad(e.d),
   alleszien(){allesZien=!allesZien;teken();scrollTo(0,0)},
   wil:e=>wil(e.id),eigen:e=>eigen(e.id),wijzig(e){const a=S.aanbod.find(x=>x.id===e.id);if(a)vrijVraagVan(a)?vrijVraag('',a):formulier(a);else{dicht();zeg('Deze dienst is net weg.')}},
