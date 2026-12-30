@@ -297,10 +297,12 @@ async function laad(){
   if(!token){teken();return}
   const o=await api('overzicht'),j=JSON.stringify(o);
   if(j===vorig&&S.ik)return naarDoel();
+  /* Zette een collega de ruil op Is geregeld, dan heeft de database je rooster aangepast. Haal het dan opnieuw op, anders bewaart de app later het oude. */
+  const geregeld=Object.keys(RO?.echt?.dagen||{}).length&&(o.voorstellen||[]).some(v=>v.status==='goedgekeurd'&&S.voorstellen.find(x=>x.id===v.id)?.status!=='goedgekeurd');
   vorig=j;S.oud='';Object.assign(S,o);S.wacht=!!o.wacht;S.wachten=o.wachten||0;if(S.wacht){if($('blad').open&&!$('blad').querySelector('[data-a=accwegja]'))$('blad').close();teken();return}if(!DEMO)bewaar.set('laatst',{op:Date.now(),o});adres();if(S.rooster&&(!RO||RO.lid!==S.ik.id))haalRooster();
   /* Bij het openen eerst je matches en de voorstellen aan jou, als die er zijn */
   if(begin){begin=false;if(wilRooster&&S.rooster){wilRooster=false;S.tab='rooster'}else if(S.wachten||mijnMatches().length||S.voorstellen.some(v=>v.status==='open'&&v.naarLid===S.ik.id))S.tab='mijn'}
-  if(!sleep)teken();naarDoel();
+  if(!sleep)teken();naarDoel();if(geregeld&&S.rooster)await haalRooster();
 }
 
 /* Noodstand: ligt de database eruit, dan toont de app de lijst die het laatst op deze telefoon stond. */
@@ -489,7 +491,7 @@ function mijnScherm(){
 /* ---------- Mijn rooster (extra) ----------
    Je eigen rooster, alleen voor jezelf. Het lezen van de PDF en het zoeken gebeuren op de telefoon zelf. */
 let RO=null,rMaand='',rMeer=false,rVul=false,rGelezen=null,rDoel='echt',rKeten=Promise.resolve();
-async function haalRooster(){const id=S.ik.id;try{const r=await api('rooster');if(S.ik?.id!==id)return;RO=roosterKlaar({...r,lid:id});await terugInRooster().catch(()=>{});if(!sleep&&['mijn','rooster','alle','swipen'].includes(S.tab))teken()}catch(e){if(S.tab==='rooster')zeg(e.message)}}
+async function haalRooster(){const id=S.ik.id;try{const r=await rKeten.then(()=>api('rooster'));if(S.ik?.id!==id)return;RO=roosterKlaar({...r,lid:id});await terugInRooster().catch(()=>{});if(!sleep&&['mijn','rooster','alle','swipen'].includes(S.tab))teken()}catch(e){if(S.tab==='rooster')zeg(e.message)}}
 /* Zonder extra opties doen wens, maximum en 'niet ruilen' niet mee. Ze blijven wel bewaard (weg), voor als iemand ze weer aanzet. */
 function roosterKlaar(r){if(r.extra)return{...r,weg:null};return{...r,weg:{wens:r.wens,niet:r.niet,max:r.max,mailen:r.mailen},wens:null,niet:[],max:null,mailen:false}}
 const extraTerug=()=>RO.weg?{...RO,...RO.weg,weg:null,extra:true}:RO;
