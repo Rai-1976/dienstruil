@@ -878,6 +878,28 @@ async function maakPdf(l){
     columnStyles:{0:{fontStyle:'bold',cellWidth:24},1:{cellWidth:17},2:{cellWidth:25},3:{cellWidth:28},4:{cellWidth:26}},rowPageBreak:'avoid',
     didDrawPage:()=>d.setFont('helvetica','normal').setFontSize(9).setTextColor(120).text('Pagina '+d.getNumberOfPages(),196,289,{align:'right'})});
   return new File([d.output('blob')],'Aangeboden diensten '+ymd(nu)+'.pdf',{type:'application/pdf'})}
+/* Poster voor op het werk: een A4 met de eerstvolgende diensten en een QR-code. Zonder namen, opmerkingen of iets uit roosters, want iedereen kan hem lezen. */
+let posterF=null;
+const posterWens=a=>{const l=wensRegels(a).map(t=>t.replace(', zelfde dag',''));return l.slice(0,3).join(l.some(t=>t.length>22)?'\n':', of ')+(l.length>3?' …':'')};
+async function maakPoster(){
+  if(!window.jspdf)await script('pdf/jspdf.js');if(!window.jspdf.jsPDF.API.autoTable)await script('pdf/tabel.js');if(!window.qrcode)await script('pdf/qr.js');
+  const L=S.aanbod.filter(a=>a.datum>vandaag()),nu=vandaag(),zien=new Set(),U=L.filter(a=>{const k=a.datum+naamVan(a)+a.van;return!zien.has(k)&&zien.add(k)}),q=qrcode(0,'M');q.addData(url());q.make();const m=q.getModuleCount(),zij=70,c=zij/m;
+  for(let n=Math.min(12,U.length);;n--){
+    const d=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),t=(x,y,g,k=[23,26,29],o={})=>d.setFontSize(g).setTextColor(...k).text(x,o.x??105,y,{align:o.x?'left':'center',maxWidth:o.w||180});
+    d.setFillColor(217,56,30).rect(0,0,210,44,'F').setFont('helvetica','bold');t('Dienst ruilen?',21,38,[255,255,255]);
+    t(L.length>1?`Er staan nu ${L.length} diensten open in Dienstruil`:'Kijk in Dienstruil',34,17,[255,255,255]);
+    if(n)d.autoTable({startY:51,margin:{left:15,right:15},head:[['Dag','Dienst','Tijd','Wil ervoor terug']],body:U.slice(0,n).map(a=>[kort(a.datum),naamVan(a),vrij(a)?'':a.van+'–'+a.tot,posterWens(a)]),theme:'plain',
+      styles:{font:'helvetica',fontSize:12,cellPadding:1.9,textColor:[23,26,29],lineColor:[217,213,207],lineWidth:{top:.2}},headStyles:{fontStyle:'bold',textColor:[91,97,103],lineWidth:0},columnStyles:{0:{fontStyle:'bold',cellWidth:42},1:{fontStyle:'bold',cellWidth:22},2:{cellWidth:32}}});
+    if(n>1&&(d.getNumberOfPages()>1||d.lastAutoTable.finalY>178))continue;
+    if(L.length>n){d.setFont('helvetica','normal');t(`En nog ${L.length-n} andere. Je ziet ze in de app.`,Math.min(d.lastAutoTable.finalY+7,186),12,[91,97,103])}
+    d.setFillColor(0,0,0);for(let y=0;y<m;y++)for(let x=0;x<m;x++)if(q.isDark(y,x))d.rect(18+x*c,197+y*c,c+.02,c+.02,'F');
+    d.setFont('helvetica','bold');t('Scan en doe mee',208,26,undefined,{x:98,w:100});d.setFont('helvetica','normal');
+    ['1. Richt je camera op de code.','2. Meld je aan. Raimond laat je daarna toe.','3. Zet je rooster erin en zie wat bij jou past.'].forEach((x,i)=>t(x,220+i*11,14,undefined,{x:98,w:97}));
+    t('Een initiatief van een collega, geen officiële app van het werk. Een ruil telt pas als de planning akkoord is.',259,10,[91,97,103],{x:98,w:97});t('Stand van '+lang(nu),283,10,[91,97,103]);
+    return new File([d.output('blob')],'Poster Dienstruil '+nu+'.pdf',{type:'application/pdf'})}}
+async function posterBlad(){
+  posterF=null;blad('Poster voor op het werk',`<div class="vak"><p>Een A4 om te printen en neer te leggen, met de eerstvolgende diensten en een code om te scannen.</p><p>Er staan geen namen op en niets uit roosters.</p><button class="knop p" id="posterknop" data-a="posterdeel" disabled>Poster maken…</button><p class="klein zacht">De lijst verandert elke dag. Print daarom af en toe een nieuwe. Wie de code scant, kan zich aanmelden, maar jij laat iemand pas toe. Maak je de oude link ongeldig, dan werkt een oude poster niet meer.</p><button class="link" data-a="beheer">Terug naar Beheer</button></div>`);
+  try{posterF=await maakPoster();const k=$('posterknop');if(k){k.disabled=false;k.textContent='Poster bewaren of delen'}}catch{const k=$('posterknop');if(k)k.textContent='Poster maken lukt nu niet'}}
 /* Bestand delen of opslaan. Het bestand staat klaar voordat je tikt: een iPhone deelt alleen direct na een tik. */
 async function deelBestand(f,klaar){
   if(navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}
@@ -964,6 +986,7 @@ function hulpLijst(){
   {t:'Beheer: nieuwe collega\'s toelaten',z:'aanmelding goedkeuren weigeren beveiliging vreemde toegang',a:'toelaten toelaatja weiger weigerja',k:['Bekijk aanmeldingen','toelaten'],h:'<p>Meldt iemand zich aan, dan krijg je mail en staat er een rode knop bij <b>Mijn ruil</b>. Kies <b>Toelaten</b> of <b>Weigeren</b>. Tot je iemand toelaat, ziet die persoon niets. Je vindt het ook onder Profiel, <b>Beheer</b>.</p>'},
   {t:'Beheer: collega\'s helpen',z:'pincode geven collega verwijderen lid beheerder',a:'beheer collegas collega pin lidweg',h:'<p>Ga naar Profiel, <b>Beheer</b> en dan <b>Collega\'s</b>. Tik op een naam. Je kunt iemand een nieuwe pincode geven of een account verwijderen. Bij verwijderen moet je eerst de naam intypen, zodat het niet per ongeluk gaat.</p>'},
   {t:'Beheer: overzicht delen als PDF',z:'pdf groepsapp lijst afdrukken bericht',a:'overzicht pdfdeel ovdeel ovkopie',h:'<p>Tik bij Overzicht op <b>Deel als PDF</b>. Je kunt de lijst als PDF delen, of als bericht met een link.</p>'},
+  {t:'Beheer: poster voor op het werk',z:'printen papier a4 qr code scannen kantine uitdraai flyer',a:'poster posterdeel',k:['Maak een poster','poster'],h:'<p>Onder Profiel, <b>Beheer</b>: <b>Poster voor op het werk</b>. Je krijgt een A4 met de eerstvolgende diensten en een QR-code die Dienstruil opent. Er staan geen namen op en niets uit roosters. Print af en toe een nieuwe, want de lijst verandert elke dag.</p>'},
   {t:'Beheer: mailen instellen',z:'brevo sleutel testmail afzender',a:'mailblad mailplak',h:'<p>Onder Profiel, <b>Beheer</b>: <b>Mailen instellen</b>. Kopieer de sleutel in Brevo en plak hem hier. Je krijgt meteen een testmail. De sleutel verloopt na een jaar, of na 90 dagen zonder gebruik.</p>'},
   {t:'Beheer: cijfers',z:'grafieken balkjes kans statistieken aantallen gebruikers roosters matches ruilen hoeveel',a:'cijfers cijferkopie matches',k:['Bekijk de cijfers','cijfers'],h:'<p>Onder Profiel, <b>Beheer</b>: <b>Cijfers</b>. Je ziet hoeveel collega\'s meedoen, hoeveel roosters er zijn ingelezen, hoeveel matches er zijn gevonden en hoeveel ruilen rond en geregeld zijn, ook per week. De grafieken laten zien wat er per dienst wordt aangeboden, en hoe groot de kans is dat een collega zo\'n dienst wil. Er staan geen namen in.</p><p>Bij <b>Matches van nu</b> zie je wel namen: wie er op dit moment bij elkaar passen.</p>'},
   {t:'Beheer: reservekopie',z:'backup back-up herstellen terugzetten kopie',a:'kopie kopiemail kopiebewaar',h:'<p>Onder Profiel, <b>Beheer</b>: <b>Reservekopie</b>. Je kunt hem elke week laten mailen of nu bewaren. Er staan gegevens van collega\'s in, dus deel hem met niemand.</p>'},
@@ -989,7 +1012,7 @@ async function mailOpslaan(k){
 /* Beheer staat los van het profiel, zodat er niets per ongeluk verandert */
 async function beheerBlad(){
   const r=await api('beheer');
-  blad('Beheer',`<div class="vak"><button class="knop p" data-a="nodig">Kopieer uitleg en link voor de groepsapp</button><button class="knop" data-a="cijfers">Cijfers en grafieken</button><button class="knop" data-a="matches">Matches van nu</button><button class="knop" data-a="toelaten">Nieuwe aanmeldingen (${r.leden.filter(x=>x.wacht).length})</button><button class="knop" data-a="collegas">Collega's (${r.leden.filter(x=>!x.wacht).length})</button>
+  blad('Beheer',`<div class="vak"><button class="knop p" data-a="nodig">Kopieer uitleg en link voor de groepsapp</button><button class="knop" data-a="poster">Poster voor op het werk</button><button class="knop" data-a="cijfers">Cijfers en grafieken</button><button class="knop" data-a="matches">Matches van nu</button><button class="knop" data-a="toelaten">Nieuwe aanmeldingen (${r.leden.filter(x=>x.wacht).length})</button><button class="knop" data-a="collegas">Collega's (${r.leden.filter(x=>!x.wacht).length})</button>
    <h3 style="margin-top:10px">Instellingen</h3><button class="knop" data-a="kopie">Reservekopie (${r.kopieMailen?'elke week per mail':'nog niet automatisch'})</button><button class="knop" data-a="rbeheer">Mijn rooster (${S.roosterOpen?'voor iedereen':'nu alleen voor jou'})</button><button class="knop" data-a="mailblad">Mailen instellen (${r.mailAan?'staat aan':'staat nog uit'})</button><button class="knop" data-a="nieuwelink">Oude link ongeldig maken</button>
    <p class="klein zacht">Je kunt hier rustig kijken. Bij alles wat iets verandert voor collega's, vraagt de app het eerst nog een keer.</p></div>`)}
 /* Eerst alleen namen. Pas na een tik op een naam zie je wat er kan. */
@@ -1048,6 +1071,7 @@ const A={
   async toelaatja(e){await api('beheer_toelaten',{p_lid:e.id,p_ja:true});await laad();await toelaatBlad();zeg(e.n+' kan nu meedoen')},
   weiger:e=>vraag(e.n+' weigeren?','De aanmelding wordt gewist. Was het toch een collega? Dan kan die zich gewoon opnieuw aanmelden.','Weigeren','weigerja',`data-id="${h(e.id)}"`),
   async weigerja(e){await api('beheer_toelaten',{p_lid:e.id,p_ja:false});await laad();await toelaatBlad()},
+  poster:()=>posterBlad(),async posterdeel(){if(posterF)await deelBestand(posterF,'De poster staat bij je downloads. Je kunt hem nu printen.')},
   cijfers:()=>cijferBlad(),cijferkopie:()=>kopieer(cijferT,'Gekopieerd. Je kunt het nu plakken.'),
   kopie:()=>kopieBlad(),async kopiebewaar(){await deelBestand(kopieF,'De kopie is opgeslagen bij je downloads.')},
   async kopiemail(e){const aan=e.aan==='1';await api('beheer_kopie_mail',{p_aan:aan});await kopieBlad();zeg(aan?'De eerste kopie is onderweg naar je mail':'Er gaat geen kopie meer per mail')},
